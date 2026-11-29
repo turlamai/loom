@@ -1,5 +1,5 @@
 #lang racket/base
-(require racket/list racket/string "main.rkt" "model.rkt" "http.rkt" "auth.rkt" web-server/http net/url)
+(require racket/list racket/string "main.rkt" "model.rkt" "http.rkt" "auth.rkt" "session-http.rkt" "session.rkt" web-server/http net/url)
 (provide api-operation make-api-app openapi-document current-api-query api-result api-result?)
 (define current-api-query (make-parameter (hasheq)))
 (struct operation (method path id summary input output status handler query responses access) #:transparent)
@@ -16,7 +16,6 @@
                  (andmap (lambda (f) (regexp-match? #rx"^[A-Za-z_][A-Za-z0-9_-]*$" (symbol->string (field-name f)))) (model-fields query))))
                (memv status '(200 201 202 204))
                (or (not access) (symbol? access))
-               (or (not access) (member method '(#"GET" #"HEAD" #"OPTIONS")))
                (hash? responses)
                (or (not access) (and (not (hash-has-key? responses 401)) (not (hash-has-key? responses 403))))
                (for/and ([(code schema) (in-hash responses)])
@@ -78,6 +77,8 @@
                 [else (reject #f)]))
             (hash-set out name v)))
         (if (null? (validate-model schema parsed)) parsed #f))))
+(define (csrf-required? op)
+  (and (operation-access op) (not (member (operation-method op) '(#"GET" #"HEAD" #"OPTIONS")))))
 (define (operation-document op)
   (define response-schema
     (cond [(operation-output op)
@@ -105,10 +106,10 @@
     (if (operation-access op)
         (let* ([responses (hash-ref base 'responses)]
                [denied (hash-set responses '|401| (hasheq 'description "Authentication required"))]
-               [all (if (eq? (operation-access op) 'authenticated) denied
+               [all (if (and (eq? (operation-access op) 'authenticated) (not (csrf-required? op))) denied
                         (hash-set denied '|403| (hasheq 'description "Forbidden")))])
           (hash-set (hash-set (hash-set base 'responses all)
-                              'security (list (hasheq 'session '())))
+                              'security (list (if (csrf-required? op) (hasheq 'session '() 'csrf '()) (hasheq 'session '()))))
                     'x-loom-access (symbol->string (operation-access op))))
         base))
   (if (operation-input op)
@@ -129,9 +130,11 @@
   (define doc (hasheq 'openapi "3.1.0" 'info (hasheq 'title title 'version version) 'paths paths))
   (if (ormap operation-access operations)
       (hash-set doc 'components (hasheq 'securitySchemes
-        (hasheq 'session (hasheq 'type "apiKey" 'in "cookie" 'name (if secure? "__Host-loom-session" "loom-dev-session")))))
+        (let ([scheme (hasheq 'session (hasheq 'type "apiKey" 'in "cookie" 'name (if secure? "__Host-loom-session" "loom-dev-session")))])
+          (if (ormap csrf-required? operations)
+              (hash-set scheme 'csrf (hasheq 'type "apiKey" 'in "header" 'name "X-Loom-CSRF")) scheme))))
       doc))
-(define (operation-route op)
+(define (operation-route op store secure?)
   (define dispatch
          (lambda (req)
            (define input (operation-input op))
@@ -161,17 +164,32 @@
                 [(= (operation-status op) 204)
                  (response/full 204 #f (current-seconds) #f '() '())]
                 [else (json-response result #:code (operation-status op))])])))
+  (define guarded
+    (if (csrf-required? op)
+        (lambda (req)
+          (define state (web-session-ref store req #:secure? secure?))
+          (if (web-session-valid-csrf? state (map bytes->string/latin-1 (request-header-values req #"X-Loom-CSRF")))
+              (dispatch req)
+              (let ([resp (json-response (hasheq 'error "forbidden") #:code 403)])
+                (struct-copy response resp [headers (cons (header #"Cache-Control" #"no-store") (response-headers resp))]))))
+        dispatch))
   (define access (operation-access op))
   (route (operation-method op) (operation-path op)
     (cond [(not access) dispatch]
-          [(eq? access 'authenticated) (require-authentication dispatch)]
-          [else (require-role access dispatch)])))
+          [(eq? access 'authenticated) (require-authentication guarded)]
+          [else (require-role access guarded)])))
 (define (make-api-app operations #:title [title "Loom API"] #:version [version "0.1.0"]
-                      #:middleware [middleware '()] #:secure? [secure? #t])
+                      #:middleware [middleware '()] #:secure? [secure? #t] #:session-store [store #f] #:resolve-principal [resolve #f])
   (define document (openapi-document operations #:title title #:version version #:secure? secure?))
+  (when (and (ormap csrf-required? operations)
+             (not (and store (procedure? resolve) (procedure-arity-includes? resolve 1))))
+    (error 'make-api-app "protected mutations require session store and principal resolver"))
+  (unless (or (and (not store) (not resolve))
+              (and store (procedure? resolve) (procedure-arity-includes? resolve 1)))
+    (error 'make-api-app "session store and resolver must be configured together"))
   (make-app (cons (route #"GET" "/openapi.json" (lambda (_) (json-response document)))
-                  (map operation-route operations))
-            #:middleware middleware))
+                  (map (lambda (op) (operation-route op store secure?)) operations))
+            #:middleware (if store (cons (authentication-middleware store resolve #:secure? secure?) middleware) middleware)))
 (module+ test
   (require rackunit net/url racket/promise racket/port json web-server/http)
   (define-model input [title string #t])
@@ -257,8 +275,32 @@
   (check-equal? (hash-ref protected-spec 'x-loom-access) "admin")
   (check-true (hash-has-key? (hash-ref protected-spec 'responses) '|401|))
   (check-true (hash-has-key? (hash-ref protected-spec 'responses) '|403|))
-  (check-exn exn:fail? (lambda () (api-operation #"POST" "/admin" "writeAdmin"
-    (lambda (_ d) d) #:access 'admin)))
+  (define writes 0)
+  (define write-op (api-operation #"POST" "/admin" "writeAdmin"
+    (lambda (_ d) (set! writes (add1 writes)) (hasheq 'ok #t)) #:access 'admin))
+  (check-exn exn:fail? (lambda () (make-api-app (list write-op))))
+  (define store (make-session-store))
+  (define-values (sid state cookie) (start-web-session store 'admin))
+  (define-values (other-id other-state other-cookie) (start-web-session store 'reader))
+  (define writer (make-api-app (list write-op) #:session-store store
+    #:resolve-principal (lambda (role) (make-principal "user" #:roles (list role)))))
+  (define (write-request id tokens)
+    (request #"POST" (string->url "/admin")
+      (append (if id (list (header #"Cookie" (string->bytes/utf-8 (string-append "__Host-loom-session=" id)))) '())
+        (map (lambda (v) (header #"X-Loom-CSRF" (string->bytes/utf-8 v))) tokens))
+      (delay '()) #f "localhost" 8080 "127.0.0.1"))
+  (define token (web-session-csrf state))
+  (check-equal? (response-code (writer (write-request #f '()))) 401)
+  (check-equal? (response-code (writer (write-request other-id (list (web-session-csrf other-state))))) 403)
+  (for ([tokens (list '() (list "wrong") (list token token) (list (web-session-csrf other-state)))])
+    (check-equal? (response-code (writer (write-request sid tokens))) 403))
+  (check-equal? writes 0)
+  (check-equal? (response-code (writer (write-request sid (list token)))) 200)
+  (check-equal? writes 1)
+  (define write-doc (openapi-document (list write-op)))
+  (check-equal? (hash-ref (hash-ref (hash-ref (hash-ref write-doc 'paths) '|/admin|) 'post) 'security)
+    (list (hasheq 'session '() 'csrf '())))
+
   (define session-spec (hash-ref (hash-ref (hash-ref
     (openapi-document (list protected-op) #:secure? #f) 'components) 'securitySchemes) 'session))
   (check-equal? (hash-ref session-spec 'name) "loom-dev-session")
