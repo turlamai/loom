@@ -1,9 +1,9 @@
 #lang racket/base
-(require racket/file racket/path racket/list racket/system json "db.rkt" "migrate.rkt" "watch.rkt")
+(require racket/file racket/path racket/list racket/system json "db.rkt" "migrate.rkt" "watch.rkt" "acceptance.rkt")
 (provide run-cli)
 (define version "0.0.1")
 (define (usage)
-  (displayln "raco loom new <directory> [--fullstack] | dev [--watch] | test | doctor | inspect --json | migrate [--json]"))
+  (displayln "raco loom new <directory> [--fullstack] | dev [--watch] | test | doctor | inspect --json | migrate [--json] | verify --json"))
 (define app-source "#lang racket/base\n(require loom)\n(define app (make-app (list (route #\"GET\" \"/\" (lambda (req) (html-response '(html (head (title \"Loom\")) (body (h1 \"Hello, Loom!\")))))))))\n(module+ main (serve app))\n")
 (define (write-new path content)
   (call-with-output-file path (lambda (out) (display content out)) #:exists 'error))
@@ -46,6 +46,11 @@
           (printf "Applied migrations: ~a\n" applied))))
 (define (run-cli args)
   (cond
+    [(equal? args '("verify" "--json"))
+     (project-app)
+     (define result (run-acceptance "loom-acceptance.rktd"))
+     (write-json result) (newline)
+     (unless (hash-ref result 'passed) (exit 1))]
     [(equal? args '("doctor"))
      (write-json (hasheq 'racket (version-string) 'loom version 'project (file-exists? "app.rkt"))) (newline)]
     [(equal? args '("inspect" "--json"))
