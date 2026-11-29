@@ -114,7 +114,8 @@
   (if (operation-input op)
       (hash-set secured 'requestBody (hasheq 'required #t 'content (json-content (model-schema (operation-input op)))))
       secured))
-(define (openapi-document operations #:title [title "Loom API"] #:version [version "0.1.0"])
+(define (openapi-document operations #:title [title "Loom API"] #:version [version "0.1.0"] #:secure? [secure? #t])
+  (unless (boolean? secure?) (raise-argument-error 'openapi-document "boolean?" secure?))
   (validate-operations operations)
   (unless (and (string? title) (string? version) (not (equal? title "")) (not (equal? version "")))
     (error 'openapi-document "title and version required"))
@@ -128,7 +129,7 @@
   (define doc (hasheq 'openapi "3.1.0" 'info (hasheq 'title title 'version version) 'paths paths))
   (if (ormap operation-access operations)
       (hash-set doc 'components (hasheq 'securitySchemes
-        (hasheq 'session (hasheq 'type "apiKey" 'in "cookie" 'name "__Host-loom-session"))))
+        (hasheq 'session (hasheq 'type "apiKey" 'in "cookie" 'name (if secure? "__Host-loom-session" "loom-dev-session")))))
       doc))
 (define (operation-route op)
   (define dispatch
@@ -166,8 +167,8 @@
           [(eq? access 'authenticated) (require-authentication dispatch)]
           [else (require-role access dispatch)])))
 (define (make-api-app operations #:title [title "Loom API"] #:version [version "0.1.0"]
-                      #:middleware [middleware '()])
-  (define document (openapi-document operations #:title title #:version version))
+                      #:middleware [middleware '()] #:secure? [secure? #t])
+  (define document (openapi-document operations #:title title #:version version #:secure? secure?))
   (make-app (cons (route #"GET" "/openapi.json" (lambda (_) (json-response document)))
                   (map operation-route operations))
             #:middleware middleware))
@@ -258,6 +259,15 @@
   (check-true (hash-has-key? (hash-ref protected-spec 'responses) '|403|))
   (check-exn exn:fail? (lambda () (api-operation #"POST" "/admin" "writeAdmin"
     (lambda (_ d) d) #:access 'admin)))
+  (define session-spec (hash-ref (hash-ref (hash-ref
+    (openapi-document (list protected-op) #:secure? #f) 'components) 'securitySchemes) 'session))
+  (check-equal? (hash-ref session-spec 'name) "loom-dev-session")
+  (define member-op (api-operation #"GET" "/member" "member"
+    (lambda (_ d) (hasheq 'ok #t)) #:access 'authenticated))
+  (define member-app (make-api-app (list member-op)))
+  (check-equal? (response-code (member-app (req #"GET" "/member" #f))) 401)
+  (parameterize ([current-principal (make-principal "reader")])
+    (check-equal? (response-code (member-app (req #"GET" "/member" #f))) 200))
   (define bad (make-api-app (list (api-operation #"GET" "/bad" "bad" (lambda (_ data) (hasheq)) #:output output))))
   (check-equal? (response-code (bad (req #"GET" "/bad" #f))) 500)
   (define empty (make-api-app (list (api-operation #"DELETE" "/tasks/:id" "deleteTask"
