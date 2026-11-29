@@ -1,9 +1,9 @@
 #lang racket/base
-(require racket/file racket/path racket/list racket/system json "db.rkt" "migrate.rkt")
+(require racket/file racket/path racket/list racket/system json "db.rkt" "migrate.rkt" "watch.rkt")
 (provide run-cli)
 (define version "0.0.1")
 (define (usage)
-  (displayln "raco loom new <directory> | dev | test | doctor | inspect --json | migrate [--json]"))
+  (displayln "raco loom new <directory> | dev [--watch] | test | doctor | inspect --json | migrate [--json]"))
 (define app-source "#lang racket/base\n(require loom)\n(define app (make-app (list (route #\"GET\" \"/\" (lambda (req) (html-response '(html (head (title \"Loom\")) (body (h1 \"Hello, Loom!\")))))))))\n(module+ main (serve app))\n")
 (define (write-new path content)
   (call-with-output-file path (lambda (out) (display content out)) #:exists 'error))
@@ -44,6 +44,7 @@
                          'acceptance (file-exists? "loom-acceptance.rktd")
                          'migrations (file-exists? "migrations.rkt"))) (newline)]
     [(and (= (length args) 2) (equal? (car args) "new")) (scaffold (cadr args))]
+    [(equal? args '("dev" "--watch")) (watch-app (project-app))]
     [(equal? args '("dev")) (dynamic-require (list 'submod (project-app) 'main) #f)]
     [(equal? args '("migrate")) (run-migrations #f)]
     [(equal? args '("migrate" "--json")) (run-migrations #t)]
