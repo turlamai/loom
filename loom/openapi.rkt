@@ -1,12 +1,12 @@
 #lang racket/base
-(require racket/list racket/string "main.rkt" "model.rkt" "http.rkt" web-server/http net/url)
+(require racket/list racket/string "main.rkt" "model.rkt" "http.rkt" "auth.rkt" web-server/http net/url)
 (provide api-operation make-api-app openapi-document current-api-query api-result api-result?)
 (define current-api-query (make-parameter (hasheq)))
-(struct operation (method path id summary input output status handler query responses) #:transparent)
+(struct operation (method path id summary input output status handler query responses access) #:transparent)
 (struct api-result (status body) #:transparent)
 (define methods '(#"GET" #"POST" #"PUT" #"PATCH" #"DELETE" #"HEAD" #"OPTIONS"))
 (define (api-operation method path id handler #:summary [summary ""]
-                       #:input [input #f] #:output [output #f] #:status [status 200] #:query [query #f] #:responses [responses (hasheq)])
+                       #:input [input #f] #:output [output #f] #:status [status 200] #:query [query #f] #:responses [responses (hasheq)] #:access [access #f])
   (unless (and (member method methods) (string? path)
                (regexp-match? #px"^/(?:[A-Za-z0-9._~-]+|:[A-Za-z_][A-Za-z0-9_-]*)(?:/(?:[A-Za-z0-9._~-]+|:[A-Za-z_][A-Za-z0-9_-]*))*$|^/$" path)
                (string? id) (regexp-match? #rx"^[A-Za-z_][A-Za-z0-9_-]*$" id)
@@ -15,7 +15,10 @@
                (or (not query) (and (model? query)
                  (andmap (lambda (f) (regexp-match? #rx"^[A-Za-z_][A-Za-z0-9_-]*$" (symbol->string (field-name f)))) (model-fields query))))
                (memv status '(200 201 202 204))
+               (or (not access) (symbol? access))
+               (or (not access) (member method '(#"GET" #"HEAD" #"OPTIONS")))
                (hash? responses)
+               (or (not access) (and (not (hash-has-key? responses 401)) (not (hash-has-key? responses 403))))
                (for/and ([(code schema) (in-hash responses)])
                  (and (exact-integer? code) (<= 400 code 499) (not (= code 400))
                       (model? schema)))
@@ -27,7 +30,7 @@
   (unless (= (length params) (length (remove-duplicates params)))
     (error 'api-operation "duplicate path parameter"))
   (operation method path id summary input output status handler query
-             (for/hasheq ([(code schema) (in-hash responses)]) (values code schema))))
+             (for/hasheq ([(code schema) (in-hash responses)]) (values code schema)) access))
 (define (path-parameters path)
   (for/list ([part (in-list (string-split path "/"))] #:when (string-prefix? part ":"))
     (substring part 1)))
@@ -98,9 +101,19 @@
                          ([(code schema) (in-hash (operation-responses op))])
                          (hash-set out (string->symbol (number->string code))
                            (hasheq 'description "Application error" 'content (json-content (model-schema schema)))))))
+  (define secured
+    (if (operation-access op)
+        (let* ([responses (hash-ref base 'responses)]
+               [denied (hash-set responses '|401| (hasheq 'description "Authentication required"))]
+               [all (if (eq? (operation-access op) 'authenticated) denied
+                        (hash-set denied '|403| (hasheq 'description "Forbidden")))])
+          (hash-set (hash-set (hash-set base 'responses all)
+                              'security (list (hasheq 'session '())))
+                    'x-loom-access (symbol->string (operation-access op))))
+        base))
   (if (operation-input op)
-      (hash-set base 'requestBody (hasheq 'required #t 'content (json-content (model-schema (operation-input op)))))
-      base))
+      (hash-set secured 'requestBody (hasheq 'required #t 'content (json-content (model-schema (operation-input op)))))
+      secured))
 (define (openapi-document operations #:title [title "Loom API"] #:version [version "0.1.0"])
   (validate-operations operations)
   (unless (and (string? title) (string? version) (not (equal? title "")) (not (equal? version "")))
@@ -112,9 +125,13 @@
       (define entries (hash-ref paths key (hasheq)))
       (when (hash-has-key? entries method) (error 'openapi-document "duplicate operation"))
       (hash-set paths key (hash-set entries method (operation-document op)))))
-  (hasheq 'openapi "3.1.0" 'info (hasheq 'title title 'version version) 'paths paths))
+  (define doc (hasheq 'openapi "3.1.0" 'info (hasheq 'title title 'version version) 'paths paths))
+  (if (ormap operation-access operations)
+      (hash-set doc 'components (hasheq 'securitySchemes
+        (hasheq 'session (hasheq 'type "apiKey" 'in "cookie" 'name "__Host-loom-session"))))
+      doc))
 (define (operation-route op)
-  (route (operation-method op) (operation-path op)
+  (define dispatch
          (lambda (req)
            (define input (operation-input op))
            (define query (parse-query req (operation-query op)))
@@ -142,7 +159,12 @@
                  (json-response (hasheq 'error "invalid-response") #:code 500)]
                 [(= (operation-status op) 204)
                  (response/full 204 #f (current-seconds) #f '() '())]
-                [else (json-response result #:code (operation-status op))])]))))
+                [else (json-response result #:code (operation-status op))])])))
+  (define access (operation-access op))
+  (route (operation-method op) (operation-path op)
+    (cond [(not access) dispatch]
+          [(eq? access 'authenticated) (require-authentication dispatch)]
+          [else (require-role access dispatch)])))
 (define (make-api-app operations #:title [title "Loom API"] #:version [version "0.1.0"]
                       #:middleware [middleware '()])
   (define document (openapi-document operations #:title title #:version version))
@@ -216,6 +238,26 @@
   (check-equal? (response-code (response-app (req #"GET" "/item/invalid" #f))) 500)
   (check-exn exn:fail? (lambda () (api-operation #"GET" "/x" "x" (lambda (_ d) d)
     #:responses (hasheq 400 problem))))
+  (define calls 0)
+  (define protected-op (api-operation #"GET" "/admin" "admin"
+    (lambda (_ data) (set! calls (add1 calls)) (hasheq 'ok #t)) #:access 'admin))
+  (define protected-app (make-api-app (list protected-op)))
+  (define protected-req (req #"GET" "/admin" #f))
+  (check-equal? (response-code (protected-app protected-req)) 401)
+  (parameterize ([current-principal (make-principal "reader")])
+    (check-equal? (response-code (protected-app protected-req)) 403))
+  (check-equal? calls 0)
+  (parameterize ([current-principal (make-principal "admin" #:roles '(admin))])
+    (check-equal? (response-code (protected-app protected-req)) 200))
+  (check-equal? calls 1)
+  (define protected-doc (openapi-document (list protected-op)))
+  (define protected-spec (hash-ref (hash-ref (hash-ref protected-doc 'paths) '|/admin|) 'get))
+  (check-equal? (hash-ref protected-spec 'security) (list (hasheq 'session '())))
+  (check-equal? (hash-ref protected-spec 'x-loom-access) "admin")
+  (check-true (hash-has-key? (hash-ref protected-spec 'responses) '|401|))
+  (check-true (hash-has-key? (hash-ref protected-spec 'responses) '|403|))
+  (check-exn exn:fail? (lambda () (api-operation #"POST" "/admin" "writeAdmin"
+    (lambda (_ d) d) #:access 'admin)))
   (define bad (make-api-app (list (api-operation #"GET" "/bad" "bad" (lambda (_ data) (hasheq)) #:output output))))
   (check-equal? (response-code (bad (req #"GET" "/bad" #f))) 500)
   (define empty (make-api-app (list (api-operation #"DELETE" "/tasks/:id" "deleteTask"
