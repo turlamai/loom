@@ -1,0 +1,42 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  validate:
+    uses: ./.github/workflows/ci.yml
+  publish:
+    needs: validate
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify tag belongs to main
+        run: git merge-base --is-ancestor HEAD origin/main
+      - uses: Bogdanp/setup-racket@v1.14
+        with:
+          version: '8.18'
+      - run: sudo apt-get update && sudo apt-get install -y libargon2-1
+      - run: raco pkg install --auto --name loom-dev --link "$(pwd)"
+      - name: Verify release version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: racket tests/release-version.rkt "$TAG"
+      - name: Publish development preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite."
+            exit 1
+          fi
+          gh release create "$TAG" --verify-tag --title "Loom $TAG" --generate-notes --prerelease
