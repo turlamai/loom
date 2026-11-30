@@ -41,6 +41,8 @@ raco loom dev --watch
 - [Scribble 官方手册](loom/scribblings/loom.scrbl)：随包安装，通过 `raco docs loom` 查看。
 - [模块指南](docs/)
 - [API 参考](docs/api-reference.md)
+- [安全发布检查](docs/security-release.md)
+- [发布流程](docs/releasing.md)
 - [架构与路线图](docs/architecture.md)
 - [工程契约](AGENTS.md)
 - [OpenAPI 安全](docs/openapi-security.md)
@@ -52,6 +54,7 @@ raco loom dev --watch
 - [Hello](examples/hello.rkt)
 - [Taskboard](examples/taskboard/)
 - [认证示例](examples/auth-demo/)
+- [私有任务 API](examples/private-tasks/)
 - [实时计数器](examples/live-counter/)
 - [实时任务看板](examples/live-taskboard/)
 - [WebSocket 计数器](examples/websocket-counter/)
