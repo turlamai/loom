@@ -44,6 +44,7 @@ jobs:
       - run: racket tests/portable-cli.rkt
       - run: bash examples/taskboard/smoke.sh
       - run: bash examples/auth-demo/smoke.sh
+      - run: bash examples/private-tasks/smoke.sh
       - run: node --test tests/live-browser.test.mjs tests/live-notify.test.mjs tests/live-socket.test.mjs
       - run: bash examples/live-counter/smoke.sh
       - run: npm install --prefix tests --no-audit --no-fund
