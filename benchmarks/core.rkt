@@ -61,7 +61,7 @@
             (error 'benchmark "repository page mismatch"))))
         (measure "sqlite-insert-delete" (lambda (_)
           (repository-insert! conn items (hasheq 'id 1000 'name "temporary"))
-          (repository-delete! conn items 1000))))))
+          (repository-delete! conn items 1000)))))))
 (define results
   (append router-results session-results database-results
     (list
