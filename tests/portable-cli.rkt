@@ -1,0 +1,26 @@
+#lang racket/base
+(require racket/file racket/path racket/system rackunit json)
+(define raco (find-executable-path "raco"))
+(unless raco (error 'portable-cli "raco not found"))
+(define root (make-temporary-file "loom portable ~a" 'directory))
+(define app (build-path root "my app"))
+(define (run . args)
+  (unless (apply system* raco args) (error 'portable-cli "command failed: ~a" args)))
+(define (run-json . args)
+  (define output (build-path root "result.json"))
+  (call-with-output-file output #:exists 'truncate
+    (lambda (out)
+      (parameterize ([current-output-port out])
+        (apply run args))))
+  (call-with-input-file output read-json))
+(dynamic-wind
+  void
+  (lambda ()
+    (run "loom" "new" (path->string app) "--fullstack")
+    (parameterize ([current-directory app])
+      (check-true (hash-ref (run-json "loom" "inspect" "--json") 'migrations))
+      (check-equal? (hash-ref (run-json "loom" "migrate" "--json") 'applied) '(1))
+      (check-equal? (hash-ref (run-json "loom" "migrate" "--json") 'applied) '())
+      (check-true (hash-ref (run-json "loom" "verify" "--json") 'passed))
+      (check-true (file-exists? "app.db"))))
+  (lambda () (delete-directory/files root)))

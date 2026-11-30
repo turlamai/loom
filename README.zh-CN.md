@@ -15,7 +15,7 @@ Loom 当前为开发预览版，尚未达到生产发布标准。框架结合显
 安装 Racket 后，从可信源码目录执行：
 
 ```sh
-raco pkg install --auto --name loom-dev --link .
+raco pkg install --auto --name loom-dev --link /absolute/path/to/loom
 raco loom new my-app --fullstack
 cd my-app
 raco loom migrate

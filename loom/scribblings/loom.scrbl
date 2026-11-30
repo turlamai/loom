@@ -6,7 +6,7 @@ Loom is a Racket-first full-stack web framework. This manual describes the devel
 
 @section{Getting started}
 
-Install from a trusted checkout using @tt{raco pkg install --auto --name loom-dev --link .}. Create a project:
+Install from a trusted checkout using @tt{raco pkg install --auto --name loom-dev --link /absolute/path/to/loom}. Create a project:
 
 @verbatim|{
 raco loom new my-app --fullstack
