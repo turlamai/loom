@@ -1,5 +1,5 @@
 #lang racket/base
-(require racket/list racket/system json loom loom/model loom/html loom/live)
+(require racket/list racket/system json loom loom/model loom/html loom/live loom/session loom/db loom/repository)
 (define args (current-command-line-arguments))
 (define iterations (if (= (vector-length args) 1) (string->number (vector-ref args 0)) 10000))
 (unless (and (<= (vector-length args) 1) (exact-positive-integer? iterations) (<= iterations 1000000))
@@ -32,8 +32,38 @@
   #:events (hash "inc" (lambda (n _) (add1 n)))))
 (define instance (live-mount component))
 (define live-version 0)
+(define store (make-session-store #:capacity 1000 #:clock (lambda () 0)))
+(define session-ids
+  (for/vector ([i (in-range 1000)]) (session-create! store i)))
+(define session-results
+  (list
+    (measure "session-ref" (lambda (i)
+      (define key (modulo i 1000))
+      (unless (equal? (session-ref store (vector-ref session-ids key)) key)
+        (error 'benchmark "session lookup mismatch"))))
+    (measure "session-miss" (lambda (_)
+      (when (session-ref store "missing") (error 'benchmark "unexpected session"))))))
+(define-model item [id integer #t] [name string #t])
+(define items (make-repository item #:table 'items #:key 'id))
+(define database-results
+  (with-db (lambda () (open-sqlite 'memory))
+    (lambda (conn)
+      (query-exec conn "CREATE TABLE items (id INTEGER PRIMARY KEY, name TEXT NOT NULL)")
+      (for ([i (in-range 1000)])
+        (repository-insert! conn items (hasheq 'id i 'name "sample")))
+      (list
+        (measure "sqlite-get" (lambda (i)
+          (define key (modulo i 1000))
+          (unless (equal? (repository-get conn items key) (hasheq 'id key 'name "sample"))
+            (error 'benchmark "repository lookup mismatch"))))
+        (measure "sqlite-page-20" (lambda (i)
+          (unless (= (length (repository-list conn items #:limit 20 #:offset (modulo i 981))) 20)
+            (error 'benchmark "repository page mismatch"))))
+        (measure "sqlite-insert-delete" (lambda (_)
+          (repository-insert! conn items (hasheq 'id 1000 'name "temporary"))
+          (repository-delete! conn items 1000)))))))
 (define results
-  (append router-results
+  (append router-results session-results database-results
     (list
       (measure "model-valid" (lambda (_) (unless (null? (validate-model sample data)) (error 'benchmark "invalid model"))))
       (measure "html-tree" (lambda (i) (element 'div (element 'h1 "Loom") (element 'p i))))
