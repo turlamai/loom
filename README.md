@@ -41,6 +41,8 @@ Open http://127.0.0.1:8080/tasks/1 or http://127.0.0.1:8080/openapi.json. For a 
 - [Scribble manual](loom/scribblings/loom.scrbl) — installed with the package; use `raco docs loom`.
 - [Module guides](docs/)
 - [API reference](docs/api-reference.md)
+- [Security release review](docs/security-release.md)
+- [Release process](docs/releasing.md)
 - [Architecture and roadmap](docs/architecture.md)
 - [Engineering contract](AGENTS.md)
 - [OpenAPI security](docs/openapi-security.md)
@@ -52,6 +54,7 @@ Open http://127.0.0.1:8080/tasks/1 or http://127.0.0.1:8080/openapi.json. For a 
 - [Hello](examples/hello.rkt)
 - [Taskboard](examples/taskboard/)
 - [Authentication demo](examples/auth-demo/)
+- [Private tasks API](examples/private-tasks/)
 - [Live counter](examples/live-counter/)
 - [Live taskboard](examples/live-taskboard/)
 - [WebSocket counter](examples/websocket-counter/)
