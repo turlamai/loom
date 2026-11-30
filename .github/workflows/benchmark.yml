@@ -22,6 +22,7 @@ jobs:
               report = json.load(f)
           assert report["schema_version"] == 1
           expected = {f"router-{n}-{kind}" for n in (10,100,1000) for kind in ("hit","miss")}
+          expected |= {f"dispatch-{n}-{kind}" for n in (10,100,1000) for kind in ("hit","miss")}
           expected |= {"model-valid","html-tree","live-dispatch","session-ref","session-miss","sqlite-get","sqlite-page-20","sqlite-insert-delete"}
           rows = report["results"]
           assert len(rows) == len(expected)
