@@ -40,6 +40,7 @@ raco loom dev --watch
 
 - [Scribble 官方手册](loom/scribblings/loom.scrbl)：随包安装，通过 `raco docs loom` 查看。
 - [模块指南](docs/)
+- [API 参考](docs/api-reference.md)
 - [架构与路线图](docs/architecture.md)
 - [工程契约](AGENTS.md)
 - [OpenAPI 安全](docs/openapi-security.md)
