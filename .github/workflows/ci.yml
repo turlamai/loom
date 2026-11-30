@@ -1,5 +1,8 @@
 name: CI
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  workflow_call:
 permissions:
   contents: read
 jobs:
@@ -37,6 +40,7 @@ jobs:
       - run: bash tests/cli-migrate.sh
       - run: bash tests/cli-verify.sh
       - run: bash tests/fullstack-scaffold.sh
+      - run: racket tests/release-version.rkt
       - run: racket tests/portable-cli.rkt
       - run: bash examples/taskboard/smoke.sh
       - run: bash examples/auth-demo/smoke.sh
