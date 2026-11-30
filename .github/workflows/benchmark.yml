@@ -1,0 +1,40 @@
+name: Performance baseline
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Bogdanp/setup-racket@v1.14
+        with:
+          version: '8.18'
+      - run: sudo apt-get update && sudo apt-get install -y libargon2-1
+      - run: raco pkg install --auto --name loom-dev --link "$(pwd)"
+      - run: racket benchmarks/core.rkt 1000 > benchmark.json
+      - name: Validate benchmark report
+        run: |
+          python3 - <<'PY'
+          import json, math
+          with open("benchmark.json") as f:
+              report = json.load(f)
+          assert report["schema_version"] == 1
+          expected = {f"router-{n}-{kind}" for n in (10,100,1000) for kind in ("hit","miss")}
+          expected |= {"model-valid","html-tree","live-dispatch","session-ref","session-miss","sqlite-get","sqlite-page-20","sqlite-insert-delete"}
+          rows = report["results"]
+          assert len(rows) == len(expected)
+          assert {r["name"] for r in rows} == expected
+          for r in rows:
+              assert r["iterations"] == 1000
+              samples = r["samples_ms"]
+              assert len(samples) == 5 and all(math.isfinite(x) and x > 0 for x in samples)
+              assert r["median_ms"] == sorted(samples)[2]
+              assert math.isclose(r["operations_per_second"], 1000000/r["median_ms"])
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: performance-baseline
+          path: benchmark.json
+          if-no-files-found: error
