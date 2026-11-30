@@ -15,7 +15,7 @@ Loom is a development preview, not a production-ready release. It combines expli
 Install from a trusted checkout with Racket installed:
 
 ```sh
-raco pkg install --auto --name loom-dev --link .
+raco pkg install --auto --name loom-dev --link /absolute/path/to/loom
 raco loom new my-app --fullstack
 cd my-app
 raco loom migrate
