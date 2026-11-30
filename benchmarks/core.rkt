@@ -1,5 +1,5 @@
 #lang racket/base
-(require racket/list racket/system json loom loom/model loom/html loom/live loom/session loom/db loom/repository)
+(require racket/list racket/system racket/promise net/url web-server/http json loom loom/model loom/html loom/live loom/session loom/db loom/repository)
 (define args (current-command-line-arguments))
 (define iterations (if (= (vector-length args) 1) (string->number (vector-ref args 0)) 10000))
 (unless (and (<= (vector-length args) 1) (exact-positive-integer? iterations) (<= iterations 1000000))
@@ -25,6 +25,21 @@
       (unless (if (eq? kind 'hit) (and r (equal? (hash-ref params "id" #f) "42")) (not r))
         (error 'benchmark "router result mismatch")))
     (measure (format "router-~a-~a" n kind) work)))
+;; Measure the actual application dispatcher separately from resolve-route.
+(define dispatch-results
+  (for*/list ([n '(10 100 1000)] [kind '(hit miss)])
+    (define app
+      (make-app (for/list ([i (in-range n)])
+        (route #"GET" (format "/resource/~a/:id" i)
+          (lambda (_)
+            (unless (equal? (route-param "id") "42") (error 'benchmark "wrong parameter"))
+            (response/full 200 #f 0 #f '() '()))))))
+    (define target (format "/resource/~a/42" (if (eq? kind 'hit) (sub1 n) "missing")))
+    (define req (request #"GET" (string->url target) '() (delay '()) #f "localhost" 8080 "127.0.0.1"))
+    (measure (format "dispatch-~a-~a" n kind)
+      (lambda (_)
+        (unless (= (response-code (app req)) (if (eq? kind 'hit) 200 404))
+          (error 'benchmark "dispatch result mismatch"))))))
 (define-model sample [id integer #t] [name string #t] [active boolean #t] [value number #f])
 (define data (hasheq 'id 1 'name "Loom" 'active #t 'value 3.5))
 (define component (make-live-component #:initial (lambda () 0)
@@ -63,7 +78,7 @@
           (repository-insert! conn items (hasheq 'id 1000 'name "temporary"))
           (repository-delete! conn items 1000)))))))
 (define results
-  (append router-results session-results database-results
+  (append router-results dispatch-results session-results database-results
     (list
       (measure "model-valid" (lambda (_) (unless (null? (validate-model sample data)) (error 'benchmark "invalid model"))))
       (measure "html-tree" (lambda (i) (element 'div (element 'h1 "Loom") (element 'p i))))
