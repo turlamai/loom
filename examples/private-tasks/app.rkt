@@ -57,7 +57,7 @@
 (module+ main
   (require racket/runtime-path)
   (define-runtime-path db-path "private-tasks.db")
-  (define (connect) (open-sqlite db-path))
+  (define (connect) (open-sqlite (or (getenv "LOOM_PRIVATE_TASKS_DB") db-path)))
   (with-db connect (lambda (c)
     (query-exec c "CREATE TABLE IF NOT EXISTS tasks (id INTEGER PRIMARY KEY, owner TEXT NOT NULL, title TEXT NOT NULL)")
     (query-exec c "INSERT OR IGNORE INTO tasks VALUES (1, 'alice', 'Alice task'), (2, 'bob', 'Bob task')")))
@@ -68,4 +68,4 @@
     (lambda (body)
       (define user (hash-ref body 'username #f))
       (and (member user '("alice" "bob")) (equal? (hash-ref body 'password #f) secret) user)))
-    #:port 18884))
+    #:port (or (and (getenv "LOOM_PRIVATE_TASKS_PORT") (string->number (getenv "LOOM_PRIVATE_TASKS_PORT"))) 18884)))
