@@ -1,0 +1,28 @@
+name: Validate compatibility
+on:
+  pull_request:
+    paths:
+      - 'loom/model.rkt'
+      - 'tests/validate-comparison.rkt'
+      - '.github/workflows/validate-compatibility.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'loom/model.rkt'
+      - 'tests/validate-comparison.rkt'
+      - '.github/workflows/validate-compatibility.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  comparison:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Bogdanp/setup-racket@v1.14
+        with:
+          version: '8.18'
+      - run: raco pkg install --auto --name loom-dev --link "$(pwd)"
+      - run: raco pkg install --auto --name validate 'https://github.com/turlamai/validate.git#a7540bd6d4d631e191a1fa6e502b87e94f2a8d0f'
+      - run: racket tests/validate-comparison.rkt
