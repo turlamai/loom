@@ -52,7 +52,7 @@
 <span class="kit-eyebrow" data-i18n="hero.eyebrow">以人为本 · Agent 原生 · Racket 优先</span>
 <h1><span data-i18n="hero.title">使用 Racket，</span> <span class="kit-accent-word" data-i18n="hero.accent">构建全栈 Web 应用。</span></h1>
 <p class="kit-lead" data-i18n="hero.lead">显式契约、服务端渲染与可选实时交互，无需强制引入前端构建流程。</p>
-<div class="kit-btn-row"><code class="loom-install">raco pkg install --auto --name loom-dev https://github.com/turlamai/loom.git</code></div>
+<div class="kit-btn-row"><code id="install-command" class="loom-install">raco pkg install --auto --name loom-dev https://github.com/turlamai/loom.git</code><button hidden type="button" class="kit-btn kit-btn--secondary" data-loom-copy="install-command" data-i18n="copy.label">复制</button><span role="status" id="install-command-status"></span></div>
 <div class="kit-btn-row"><a class="kit-btn kit-btn--primary" href="#start" data-i18n="hero.start">快速开始</a><a class="kit-btn kit-btn--secondary" href="https://github.com/turlamai/loom" data-i18n="hero.source">查看源码</a></div>
 <p class="kit-hero-meta"><span class="kit-badge" data-i18n="hero.badge">MIT · 开发预览</span></p>
 </div></section>
@@ -63,12 +63,12 @@
 <article class="kit-card"><h3 data-i18n="card.2.title">会话与实时交互</h3><p data-i18n="card.2.body">会话、CSRF、角色授权、版本化组件与 WebSocket。</p></article></div>
 </div></section>
 <section class="kit-section kit-section--alt" id="architecture"><div class="kit-container"><span class="kit-kicker" data-i18n="arch.kicker">架构</span><h2 class="kit-h2" data-i18n="arch.title">从 HTTP 请求到数据与实时状态。</h2><p class="kit-lead" data-i18n="arch.body">路由、模型和组件保持显式边界。CLI 提供工程生成、JSON 检查和可执行验收契约。</p><div class="kit-grid kit-grid--3 loom-grid"><article class="kit-card"><h3>HTTP / API</h3><p>Router · OpenAPI · Auth</p></article><article class="kit-card"><h3>Data</h3><p>Model · Repository · Migration</p></article><article class="kit-card"><h3>Live</h3><p>Components · Events · WebSocket</p></article></div></div></section>
-<section class="kit-section" id="start"><div class="kit-container"><span class="kit-kicker" data-i18n="start.kicker">快速开始</span><h2 class="kit-h2" data-i18n="start.title">创建第一个应用。</h2><pre><code>raco pkg install --auto --name loom-dev https://github.com/turlamai/loom.git
+<section class="kit-section" id="start"><div class="kit-container"><span class="kit-kicker" data-i18n="start.kicker">快速开始</span><h2 class="kit-h2" data-i18n="start.title">创建第一个应用。</h2><pre><code id="quickstart-command">raco pkg install --auto --name loom-dev https://github.com/turlamai/loom.git
 raco loom new my-app --fullstack
 cd my-app
 raco loom migrate
 raco loom verify --json
-raco loom dev --watch</code></pre><p class="kit-lead" data-i18n="start.body">安装 Racket 后，从 GitHub 源码安装。访问 http://127.0.0.1:8080/tasks/1。开发预览版尚未声明生产可用性。</p><div class="kit-btn-row"><a class="kit-btn kit-btn--secondary" href="https://github.com/turlamai/loom/blob/main/docs/api-reference.md" data-i18n="start.api">API 参考</a><a class="kit-btn kit-btn--secondary" href="https://github.com/turlamai/loom/tree/main/examples/private-tasks" data-i18n="start.example">综合案例</a></div></div></section>
+raco loom dev --watch</code></pre><div class="kit-btn-row"><button hidden type="button" class="kit-btn kit-btn--secondary" data-loom-copy="quickstart-command" data-i18n="copy.label">复制</button><span role="status" id="quickstart-command-status"></span></div><p class="kit-lead" data-i18n="start.body">安装 Racket 后，从 GitHub 源码安装。访问 http://127.0.0.1:8080/tasks/1。开发预览版尚未声明生产可用性。</p><div class="kit-btn-row"><a class="kit-btn kit-btn--secondary" href="https://github.com/turlamai/loom/blob/main/docs/api-reference.md" data-i18n="start.api">API 参考</a><a class="kit-btn kit-btn--secondary" href="https://github.com/turlamai/loom/tree/main/examples/private-tasks" data-i18n="start.example">综合案例</a></div></div></section>
 </main>
 <footer class="kit-footer"><div class="kit-container"><div class="kit-footer-grid"><div><a class="kit-brand" href="./">Loom</a><p class="kit-footer-tagline" data-i18n="footer.tagline">面向 Racket 的全栈 Web 框架。</p></div><div><h4 data-i18n="footer.docs">开发资源</h4><ul><li><a href="https://github.com/turlamai/loom">GitHub</a></li><li><a href="https://github.com/turlamai/loom/blob/main/docs/releasing.md" data-i18n="footer.releaseGuide">发布说明</a></li><li><a href="https://github.com/turlamai/loom/releases">Releases</a></li></ul></div><div><h4 data-i18n="footer.family">框架家族</h4><ul><li><a href="https://rivet.jrtx.site/">Rivet</a></li><li><a href="https://glaze.jrtx.site/">Glaze</a></li><li><a href="https://jrtx.site/">jrtx.site</a></li></ul></div></div><div class="kit-footer-bottom">MIT · Loom</div></div></footer>
 <script type="application/json" id="kit-i18n">{
@@ -104,7 +104,8 @@ raco loom dev --watch</code></pre><p class="kit-lead" data-i18n="start.body">安
     "footer.tagline": "面向 Racket 的全栈 Web 框架。",
     "footer.docs": "开发资源",
     "footer.releaseGuide": "发布说明",
-    "footer.family": "框架家族"
+    "footer.family": "框架家族",
+    "copy.label": "复制"
   },
   "en": {
     "nav.brand": "Loom",
@@ -138,7 +139,8 @@ raco loom dev --watch</code></pre><p class="kit-lead" data-i18n="start.body">安
     "footer.tagline": "A Racket-first full-stack web framework.",
     "footer.docs": "Resources",
     "footer.releaseGuide": "Release guide",
-    "footer.family": "Framework family"
+    "footer.family": "Framework family",
+    "copy.label": "Copy"
   },
   "__meta__": {
     "zh": {
@@ -151,4 +153,32 @@ raco loom dev --watch</code></pre><p class="kit-lead" data-i18n="start.body">安
     }
   }
 }</script>
+<script>
+(function () {
+  document.querySelectorAll('[data-loom-copy]').forEach(function (button) {
+    button.hidden = false;
+    button.addEventListener('click', async function () {
+      var code = document.getElementById(button.dataset.loomCopy);
+      var status = document.getElementById(button.dataset.loomCopy + '-status');
+      var zh = document.documentElement.lang === 'zh-CN';
+      try {
+        await navigator.clipboard.writeText(code.textContent);
+        status.textContent = zh ? '已复制' : 'Copied';
+      } catch (_) {
+        var range = document.createRange();
+        range.selectNodeContents(code);
+        var selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        status.textContent = zh ? '请手动复制所选代码' : 'Copy the selected code manually';
+      }
+    });
+  });
+  document.addEventListener('kit:langchange', function () {
+    document.querySelectorAll('[data-loom-copy]').forEach(function (button) {
+      document.getElementById(button.dataset.loomCopy + '-status').textContent = '';
+    });
+  });
+})();
+</script>
 </body></html>
