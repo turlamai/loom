@@ -1,5 +1,5 @@
 import {test, expect} from "@playwright/test";
-const url = "http://127.0.0.1:18885/";
+const url = "http://127.0.0.1:18985/";
 test.use({locale:"en-US", colorScheme:"light"});
 test("homepage preferences and command copy", async ({page, context}) => {
   await context.grantPermissions(["clipboard-read","clipboard-write"]);
