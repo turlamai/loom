@@ -1,2 +1,184 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Loom — a Racket-first full-stack web framework."><title>Loom — Web development with Racket</title><link rel="stylesheet" href="style.css"></head><body><nav><a href="./">loom</a><span><a href="zh.html" lang="zh-CN">简体中文</a> · <a href="https://github.com/turlamai/loom">GitHub</a></span></nav><main><p class="eyebrow">IN DEVELOPMENT · OPEN SOURCE</p><h1>Build the web<br>with Racket.</h1><p class="lead">A full-stack framework designed around composable functions, explicit contracts, and a simpler path from idea to application.</p><p><a class="primary" href="https://github.com/turlamai/loom/blob/main/README.md">Start here</a> <a href="https://github.com/turlamai/loom/blob/main/docs/architecture.md">Roadmap</a></p><section><article><h2>Racket-first</h2><p>Use the language's functions, macros and modules instead of inventing another template language.</p></article><article><h2>Human-first</h2><p>Server-rendered HTML and familiar web standards, with progressive enhancement.</p></article><article><h2>Agent-native</h2><p>Explicit engineering contracts and testable interfaces are design goals from day one.</p></article></section><section><article><h2>Developer resources</h2><p><a href="https://github.com/turlamai/loom/blob/main/docs/api-reference.md">API reference</a> · <a href="https://github.com/turlamai/loom/tree/main/examples/private-tasks">Integrated example</a> · <a href="https://github.com/turlamai/loom/releases">Releases</a></p></article></section><p class="note">Development preview. No production-readiness claim.</p></main><footer>Loom · <a href="https://glaze.jrtx.site/">Glaze</a> · <a href="https://rivet.jrtx.site/">Rivet</a></footer></body></html>
+<html lang="zh-CN" data-kit-id="loom">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Loom — 使用 Racket 构建 Web 应用</title>
+<meta name="description" content="面向 Racket 的全栈 Web 框架。">
+<link rel="canonical" href="https://loom.jrtx.site/">
+<meta name="theme-color" content="#D97757">
+<script>(function(){var t,l;try{t=localStorage.getItem('loom-theme');l=localStorage.getItem('loom-lang-override-v2')}catch(e){}document.documentElement.dataset.theme=t==='dark'||t==='light'?t:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.lang=(l==='zh'||l==='en'?l:(navigator.language||'zh').toLowerCase().indexOf('zh')===0?'zh':'en')==='zh'?'zh-CN':'en';})();</script>
+<link rel="stylesheet" href="family.css">
+<link rel="stylesheet" href="site.css">
+<link rel="preload" href="fonts/newsreader-latin-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/inter-latin-var.woff2" as="font" type="font/woff2" crossorigin>
+<script src="family.js" defer></script>
+</head>
+<body>
+    <header class="kit-nav">
+        <div class="kit-container kit-nav-inner">
+            <a class="kit-brand" href="./">
+                <svg class="kit-brand-mark" viewBox="0 0 24 24" fill="var(--kit-accent)"><rect width="24" height="24" rx="6" /><path d="M6 7h12M6 12h12M6 17h12M8 5v14M16 5v14" stroke="white" stroke-width="1.5" fill="none"/></svg>
+                <span data-i18n="nav.brand">Loom</span>
+            </a>
+            <nav class="kit-nav-links">
+                <a href="#features" data-i18n="nav.features">特性</a>
+                <a href="#architecture" data-i18n="nav.platforms">平台</a>
+                <a href="#start" data-i18n="nav.start">开始使用</a>
+                <a href="https://github.com/turlamai/loom" data-i18n="nav.github">GitHub</a>
+            </nav>
+            <div class="kit-nav-actions">
+                <div class="kit-lang">
+                    <button class="kit-lang-btn" type="button" aria-haspopup="true" aria-expanded="false">
+                        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="8" cy="8" r="6.2" /><path d="M1.8 8h12.4M8 1.8c-4.6 4-4.6 8.4 0 12.4 4.6-4 4.6-8.4 0-12.4z" /></svg>
+                        <span class="kit-lang-current">简体中文</span>
+                    </button>
+                    <ul class="kit-lang-menu">
+                        <li><button type="button" data-kit-lang="zh">简体中文</button></li>
+                        <li><button type="button" data-kit-lang="en">English</button></li>
+                    </ul>
+                </div>
+                <button class="kit-icon-btn kit-theme-toggle" type="button" aria-pressed="false" aria-label="Theme">
+                    <svg class="kit-icon-sun" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10" cy="10" r="4" /><path d="M10 1.5v2M10 16.5v2M1.5 10h2M16.5 10h2M4 4l1.4 1.4M14.6 14.6L16 16M16 4l-1.4 1.4M5.4 14.6L4 16" /></svg>
+                    <svg class="kit-icon-moon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M16.5 12.2A7 7 0 0 1 7.8 3.5a7 7 0 1 0 8.7 8.7z" /></svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+
+<main>
+<section class="kit-hero"><div class="kit-container">
+<span class="kit-eyebrow" data-i18n="hero.eyebrow">以人为本 · Agent 原生 · Racket 优先</span>
+<h1><span data-i18n="hero.title">使用 Racket，</span> <span class="kit-accent-word" data-i18n="hero.accent">构建全栈 Web 应用。</span></h1>
+<p class="kit-lead" data-i18n="hero.lead">显式契约、服务端渲染与可选实时交互，无需强制引入前端构建流程。</p>
+<div class="kit-btn-row"><code id="install-command" class="loom-install">raco pkg install --auto --name loom-dev https://github.com/turlamai/loom.git</code><button hidden type="button" class="kit-btn kit-btn--secondary" data-loom-copy="install-command" data-i18n="copy.label">复制</button><span role="status" id="install-command-status"></span></div>
+<div class="kit-btn-row"><a class="kit-btn kit-btn--primary" href="#start" data-i18n="hero.start">快速开始</a><a class="kit-btn kit-btn--secondary" href="https://github.com/turlamai/loom" data-i18n="hero.source">查看源码</a></div>
+<p class="kit-hero-meta"><span class="kit-badge" data-i18n="hero.badge">MIT · 开发预览</span></p>
+</div></section>
+<section class="kit-section" id="features"><div class="kit-container">
+<span class="kit-kicker" data-i18n="features.kicker">框架能力</span><h2 class="kit-h2" data-i18n="features.title">一个连贯的应用开发模型。</h2>
+<div class="kit-grid kit-grid--3 loom-grid"><article class="kit-card"><h3 data-i18n="card.0.title">HTTP 与 HTML</h3><p data-i18n="card.0.body">显式路由、中间件、服务端渲染组件。</p></article>
+<article class="kit-card"><h3 data-i18n="card.1.title">数据与 API</h3><p data-i18n="card.1.body">SQLite、PostgreSQL、迁移、ORM、OpenAPI 3.1。</p></article>
+<article class="kit-card"><h3 data-i18n="card.2.title">会话与实时交互</h3><p data-i18n="card.2.body">会话、CSRF、角色授权、版本化组件与 WebSocket。</p></article></div>
+</div></section>
+<section class="kit-section kit-section--alt" id="architecture"><div class="kit-container"><span class="kit-kicker" data-i18n="arch.kicker">架构</span><h2 class="kit-h2" data-i18n="arch.title">从 HTTP 请求到数据与实时状态。</h2><p class="kit-lead" data-i18n="arch.body">路由、模型和组件保持显式边界。CLI 提供工程生成、JSON 检查和可执行验收契约。</p><div class="kit-grid kit-grid--3 loom-grid"><article class="kit-card"><h3>HTTP / API</h3><p>Router · OpenAPI · Auth</p></article><article class="kit-card"><h3>Data</h3><p>Model · Repository · Migration</p></article><article class="kit-card"><h3>Live</h3><p>Components · Events · WebSocket</p></article></div></div></section>
+<section class="kit-section" id="start"><div class="kit-container"><span class="kit-kicker" data-i18n="start.kicker">快速开始</span><h2 class="kit-h2" data-i18n="start.title">创建第一个应用。</h2><pre><code id="quickstart-command">raco pkg install --auto --name loom-dev https://github.com/turlamai/loom.git
+raco loom new my-app --fullstack
+cd my-app
+raco loom migrate
+raco loom verify --json
+raco loom dev --watch</code></pre><div class="kit-btn-row"><button hidden type="button" class="kit-btn kit-btn--secondary" data-loom-copy="quickstart-command" data-i18n="copy.label">复制</button><span role="status" id="quickstart-command-status"></span></div><p class="kit-lead" data-i18n="start.body">安装 Racket 后，从 GitHub 源码安装。访问 http://127.0.0.1:8080/tasks/1。开发预览版尚未声明生产可用性。</p><div class="kit-btn-row"><a class="kit-btn kit-btn--secondary" href="https://github.com/turlamai/loom/blob/main/docs/api-reference.md" data-i18n="start.api">API 参考</a><a class="kit-btn kit-btn--secondary" href="https://github.com/turlamai/loom/tree/main/examples/private-tasks" data-i18n="start.example">综合案例</a></div></div></section>
+</main>
+<footer class="kit-footer"><div class="kit-container"><div class="kit-footer-grid"><div><a class="kit-brand" href="./">Loom</a><p class="kit-footer-tagline" data-i18n="footer.tagline">面向 Racket 的全栈 Web 框架。</p></div><div><h4 data-i18n="footer.docs">开发资源</h4><ul><li><a href="https://github.com/turlamai/loom">GitHub</a></li><li><a href="https://github.com/turlamai/loom/blob/main/docs/releasing.md" data-i18n="footer.releaseGuide">发布说明</a></li><li><a href="https://github.com/turlamai/loom/releases">Releases</a></li></ul></div><div><h4 data-i18n="footer.family">框架家族</h4><ul><li><a href="https://rivet.jrtx.site/">Rivet</a></li><li><a href="https://glaze.jrtx.site/">Glaze</a></li><li><a href="https://jrtx.site/">jrtx.site</a></li></ul></div></div><div class="kit-footer-bottom">MIT · Loom</div></div></footer>
+<script type="application/json" id="kit-i18n">{
+  "zh": {
+    "nav.brand": "Loom",
+    "nav.features": "功能",
+    "nav.platforms": "架构",
+    "nav.start": "快速开始",
+    "nav.github": "GitHub",
+    "hero.eyebrow": "以人为本 · Agent 原生 · Racket 优先",
+    "hero.title": "使用 Racket，",
+    "hero.accent": "构建全栈 Web 应用。",
+    "hero.lead": "显式契约、服务端渲染与可选实时交互，无需强制引入前端构建流程。",
+    "hero.start": "快速开始",
+    "hero.source": "查看源码",
+    "hero.badge": "MIT · 开发预览",
+    "features.kicker": "框架能力",
+    "features.title": "一个连贯的应用开发模型。",
+    "card.0.title": "HTTP 与 HTML",
+    "card.0.body": "显式路由、中间件、服务端渲染组件。",
+    "card.1.title": "数据与 API",
+    "card.1.body": "SQLite、PostgreSQL、迁移、ORM、OpenAPI 3.1。",
+    "card.2.title": "会话与实时交互",
+    "card.2.body": "会话、CSRF、角色授权、版本化组件与 WebSocket。",
+    "arch.kicker": "架构",
+    "arch.title": "从 HTTP 请求到数据与实时状态。",
+    "arch.body": "路由、模型和组件保持显式边界。CLI 提供工程生成、JSON 检查和可执行验收契约。",
+    "start.kicker": "快速开始",
+    "start.title": "创建第一个应用。",
+    "start.body": "安装 Racket 后，从 GitHub 源码安装。访问 http://127.0.0.1:8080/tasks/1。开发预览版尚未声明生产可用性。",
+    "start.api": "API 参考",
+    "start.example": "综合案例",
+    "footer.tagline": "面向 Racket 的全栈 Web 框架。",
+    "footer.docs": "开发资源",
+    "footer.releaseGuide": "发布说明",
+    "footer.family": "框架家族",
+    "copy.label": "复制"
+  },
+  "en": {
+    "nav.brand": "Loom",
+    "nav.features": "Features",
+    "nav.platforms": "Architecture",
+    "nav.start": "Quick start",
+    "nav.github": "GitHub",
+    "hero.eyebrow": "Human-first · Agent-native · Racket-first",
+    "hero.title": "Build with Racket.",
+    "hero.accent": "From routes to live apps.",
+    "hero.lead": "Explicit contracts, server-rendered HTML and optional live interaction, without a required frontend build pipeline.",
+    "hero.start": "Quick start",
+    "hero.source": "View source",
+    "hero.badge": "MIT · Development preview",
+    "features.kicker": "Framework capabilities",
+    "features.title": "One coherent application model.",
+    "card.0.title": "HTTP & HTML",
+    "card.0.body": "Explicit routes, middleware and server-rendered components.",
+    "card.1.title": "Data & APIs",
+    "card.1.body": "SQLite, PostgreSQL, migrations, ORM and OpenAPI 3.1.",
+    "card.2.title": "Sessions & live interaction",
+    "card.2.body": "Sessions, CSRF, role policies, versioned components and WebSocket.",
+    "arch.kicker": "Architecture",
+    "arch.title": "From HTTP requests to data and live state.",
+    "arch.body": "Routes, models and components have explicit boundaries. The CLI provides scaffolding, JSON inspection and executable acceptance contracts.",
+    "start.kicker": "Quick start",
+    "start.title": "Create your first application.",
+    "start.body": "Install Racket first, then install from GitHub source. Visit http://127.0.0.1:8080/tasks/1. Development preview; not a production-readiness claim.",
+    "start.api": "API reference",
+    "start.example": "Integrated example",
+    "footer.tagline": "A Racket-first full-stack web framework.",
+    "footer.docs": "Resources",
+    "footer.releaseGuide": "Release guide",
+    "footer.family": "Framework family",
+    "copy.label": "Copy"
+  },
+  "__meta__": {
+    "zh": {
+      "title": "Loom — 使用 Racket 构建 Web 应用",
+      "description": "面向 Racket 的全栈 Web 框架。"
+    },
+    "en": {
+      "title": "Loom — Full-stack web with Racket",
+      "description": "A Racket-first full-stack web framework."
+    }
+  }
+}</script>
+<script>
+(function () {
+  document.querySelectorAll('[data-loom-copy]').forEach(function (button) {
+    button.hidden = false;
+    button.addEventListener('click', async function () {
+      var code = document.getElementById(button.dataset.loomCopy);
+      var status = document.getElementById(button.dataset.loomCopy + '-status');
+      var zh = document.documentElement.lang === 'zh-CN';
+      try {
+        await navigator.clipboard.writeText(code.textContent);
+        status.textContent = zh ? '已复制' : 'Copied';
+      } catch (_) {
+        var range = document.createRange();
+        range.selectNodeContents(code);
+        var selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        status.textContent = zh ? '请手动复制所选代码' : 'Copy the selected code manually';
+      }
+    });
+  });
+  document.addEventListener('kit:langchange', function () {
+    document.querySelectorAll('[data-loom-copy]').forEach(function (button) {
+      document.getElementById(button.dataset.loomCopy + '-status').textContent = '';
+    });
+  });
+})();
+</script>
+</body></html>
