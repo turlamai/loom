@@ -5,5 +5,5 @@ export default defineConfig({
   webServer:[{command:"racket examples/live-counter/app.rkt",cwd:"..",url:"http://127.0.0.1:18881/",env:{LOOM_LIVE_PORT:"18881"},reuseExistingServer:false,timeout:60000},
   {command:"racket examples/live-taskboard/app.rkt",cwd:"..",url:"http://127.0.0.1:18882/",env:{LOOM_LIVE_BOARD_PORT:"18882"},reuseExistingServer:false,timeout:60000},
   {command:"racket examples/websocket-counter/app.rkt",cwd:"..",url:"http://127.0.0.1:18884/",reuseExistingServer:false,timeout:60000},
-  {command:"python3 -m http.server 18885 --bind 127.0.0.1 --directory site",cwd:"..",url:"http://127.0.0.1:18885/",reuseExistingServer:false,timeout:60000}]
+  {command:"python3 -m http.server 18985 --bind 127.0.0.1 --directory site",cwd:"..",url:"http://127.0.0.1:18985/",reuseExistingServer:false,timeout:60000}]
 });
