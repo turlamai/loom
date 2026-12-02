@@ -38,6 +38,7 @@ Signatures below use Racket keyword notation; brackets indicate optional argumen
 ### `loom/migrate`
 
 - `(migration version description up)`: positive consecutive version, nonempty description, one-argument connection callback.
+- `(checked-migration version description checksum up)`: same contract, with a caller-computed SHA-256 digest of the migration source (64 lowercase hexadecimal characters). Loom stores and compares the supplied digest; it does not hash a Racket procedure or automatically read source files. Compute the digest from reproducible source inputs in the application build. Use checked migrations for new versions only; existing unchecked entries cannot be silently certified. Changing or dropping a recorded checksum fails before pending callbacks run. The checksum ledger is updated in the same locked transaction as the migration. Do not run older Loom versions against databases using checked migrations: older code does not enforce these checks.
 - `(migrate! conn plan)`: applies pending versions transactionally, returns applied version list. Cannot run inside another transaction.
 - `(applied-migrations conn)`: reads migration history.
 

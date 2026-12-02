@@ -63,7 +63,7 @@ For framework development, use `raco pkg install --auto --name loom-dev --link /
 
 ## Boundaries
 
-The server listens on loopback by default. Session and live state are process-local, notifications are not durable, and development reload restarts the application. Configure TLS, transport limits, authorization, credential verification and deployment policies explicitly. Public APIs do not automatically receive CSRF protection. Migration history is versioned but not checksummed. Agent verification runs trusted project code, not a sandbox. Linux CI covers unit, database, HTTP and browser acceptance; full cross-platform and production load validation remain outstanding.
+The server listens on loopback by default. Session and live state are process-local, notifications are not durable, and development reload restarts the application. Configure TLS, transport limits, authorization, credential verification and deployment policies explicitly. Public APIs do not automatically receive CSRF protection. Migration history supports opt-in caller-supplied SHA-256 checksums; legacy entries remain versioned without content verification. Agent verification runs trusted project code, not a sandbox. Linux CI covers unit, database, HTTP and browser acceptance; full cross-platform and production load validation remain outstanding.
 
 The homepage is https://loom.jrtx.site/. Rivet and Glaze are independent desktop frameworks.
 
