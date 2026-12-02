@@ -1,6 +1,25 @@
 #lang racket/base
-(require web-server/http)
-(provide observe-requests)
+(require racket/random web-server/http)
+(provide observe-requests request-id-middleware current-request-id)
+;; Generate a local correlation ID; never trust or echo inbound identifiers.
+(define current-request-id (make-parameter #f))
+(define hex "0123456789abcdef")
+(define (fresh-request-id)
+  (string->immutable-string
+   (list->string
+    (for*/list ([b (in-bytes (crypto-random-bytes 16))]
+                [n (in-list (list (quotient b 16) (remainder b 16)))])
+      (string-ref hex n)))))
+(define (request-id-middleware next)
+  (lambda (req)
+    (define id (fresh-request-id))
+    (parameterize ([current-request-id id])
+      (define resp (next req))
+      (struct-copy response resp
+        [headers (cons (header #"X-Request-ID" (string->bytes/utf-8 id))
+                       (filter (lambda (h)
+                                 (not (string-ci=? (bytes->string/latin-1 (header-field h)) "X-Request-ID")))
+                               (response-headers resp)))]))))
 ;; The sink receives an immutable hash containing bounded, low-cardinality
 ;; fields only. It is responsible for persistence, buffering and concurrency.
 ;; Timing covers handler execution, not response streaming or socket writes.
@@ -25,7 +44,9 @@
         ;; A failing observer must not replace a successful response or
         ;; mask the application's original exception.
         (with-handlers ([exn:fail? (lambda (_) (void))])
-          (sink event)
+          (sink (if (current-request-id)
+                    (hash-set event 'request_id (current-request-id))
+                    event))
           (void)))
       (define result
         (with-handlers ([exn:fail? (lambda (e) (emit "exception" 'null) (raise e))])
@@ -59,4 +80,25 @@
   (define broken (observe-requests (lambda (_) (error 'sink "failed"))))
   (check-eq? ((broken (lambda (_) original)) req) original)
   (check-exn (lambda (e) (eq? e boom)) (lambda () ((broken (lambda (_) (raise boom))) req)))
-  (check-exn exn:fail:contract? (lambda () (observe-requests 1))))
+  (check-exn exn:fail:contract? (lambda () (observe-requests 1)))
+  (define inbound (struct-copy request req
+                    [headers/raw (list (header #"X-Request-ID" #"untrusted"))]))
+  (define correlated
+    (request-id-middleware
+     (wrap (lambda (_)
+             (check-true (regexp-match? #px"^[0-9a-f]{32}$" (current-request-id)))
+             (struct-copy response original
+               [headers (list (header #"x-request-id" #"old"))])))))
+  (define one (correlated inbound))
+  (define first-id (hash-ref (car events) 'request_id))
+  (define ids (filter (lambda (h)
+                       (string-ci=? (bytes->string/latin-1 (header-field h)) "X-Request-ID"))
+                     (response-headers one)))
+  (check-equal? (map header-value ids) (list (string->bytes/utf-8 first-id)))
+  (check-false (current-request-id))
+  (void (correlated inbound))
+  (check-not-equal? (hash-ref (car events) 'request_id) first-id)
+  (check-exn (lambda (e) (eq? e boom))
+    (lambda () ((request-id-middleware (wrap (lambda (_) (raise boom)))) inbound)))
+  (check-true (regexp-match? #px"^[0-9a-f]{32}$" (hash-ref (car events) 'request_id)))
+  (check-false (current-request-id)))
