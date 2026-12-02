@@ -4,15 +4,24 @@
          racket/async-channel)
 (provide start-http-listener http-listener? http-listener-port http-listener-stop!)
 (struct http-listener (port custodian lock stopped?) #:mutable)
+;; Windows may permit duplicate TCP binds. Serialize Loom-owned starts and
+;; reserve actual ports within this process, independently of OS reuse policy.
+(define registry-lock (make-semaphore 1))
+(define active-ports (make-hasheqv))
 ;; Use the maintained web-server listener rather than a second HTTP stack.
 ;; Stop is a hard transport shutdown; drain handlers before calling it.
 (define (start-http-listener app #:port [port 8080] #:startup-timeout [timeout 5])
+  (call-with-semaphore registry-lock
+    (lambda () (start-http-listener/locked app port timeout))))
+(define (start-http-listener/locked app port timeout)
   (unless (and (procedure? app) (procedure-arity-includes? app 1))
     (raise-argument-error 'start-http-listener "one-argument procedure" app))
   (unless (and (exact-integer? port) (<= 0 port 65535))
     (raise-argument-error 'start-http-listener "integer between 0 and 65535" port))
   (unless (and (real? timeout) (< 0 timeout +inf.0))
     (raise-argument-error 'start-http-listener "finite positive real" timeout))
+  (when (hash-has-key? active-ports port)
+    (error 'start-http-listener "port already owned by a Loom listener"))
   (define owner (make-custodian))
   (define confirmation (make-async-channel))
   (define success? #f)
@@ -28,16 +37,20 @@
             [(not (and (exact-integer? result) (<= 1 result 65535)))
              (error 'start-http-listener "listener startup failed or timed out")]
             [else
+             (when (hash-has-key? active-ports result)
+               (error 'start-http-listener "assigned port already owned by a Loom listener"))
              (define listener (http-listener result owner (make-semaphore 1) #f))
+             (hash-set! active-ports result listener)
              (set! success? #t)
              listener]))
     (lambda ()
       (unless success? (custodian-shutdown-all owner)))))
 (define (http-listener-stop! listener)
-  (call-with-semaphore (http-listener-lock listener)
+  (call-with-semaphore registry-lock
     (lambda ()
       (unless (http-listener-stopped? listener)
         (custodian-shutdown-all (http-listener-custodian listener))
+        (hash-remove! active-ports (http-listener-port listener))
         (set-http-listener-stopped?! listener #t)))))
 (module+ test
   (require rackunit net/url racket/port "main.rkt")
