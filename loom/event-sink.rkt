@@ -1,13 +1,13 @@
 #lang racket/base
 (provide make-event-sink event-sink? event-sink-submit! event-sink-close! event-sink-snapshot)
-(struct event-sink (lock slots ready queue closed worker accepted dropped delivered failed) #:mutable)
+(struct event-sink (lock slots ready queue tail closed worker accepted dropped delivered failed) #:mutable)
 (define (make-event-sink write-event #:capacity [capacity 256])
   (unless (and (procedure? write-event) (procedure-arity-includes? write-event 1))
     (raise-argument-error 'make-event-sink "one-argument procedure" write-event))
   (unless (exact-positive-integer? capacity)
     (raise-argument-error 'make-event-sink "exact-positive-integer?" capacity))
   (define s (event-sink (make-semaphore 1) (make-semaphore capacity)
-                        (make-semaphore 0) '() #f #f 0 0 0 0))
+                        (make-semaphore 0) '() '() #f #f 0 0 0 0))
   (set-event-sink-worker! s
     (thread
      (lambda ()
@@ -16,6 +16,9 @@
          (define item
            (call-with-semaphore (event-sink-lock s)
              (lambda ()
+               (when (null? (event-sink-queue s))
+                 (set-event-sink-queue! s (reverse (event-sink-tail s)))
+                 (set-event-sink-tail! s '()))
                (cond [(pair? (event-sink-queue s))
                       (define item (car (event-sink-queue s)))
                       (set-event-sink-queue! s (cdr (event-sink-queue s)))
@@ -44,7 +47,7 @@
              (set-event-sink-dropped! s (add1 (event-sink-dropped s)))
              #f]
             [else
-             (set-event-sink-queue! s (append (event-sink-queue s) (list (cons #t event))))
+             (set-event-sink-tail! s (cons (cons #t event) (event-sink-tail s)))
              (set-event-sink-accepted! s (add1 (event-sink-accepted s)))
              (semaphore-post (event-sink-ready s))
              #t]))))
