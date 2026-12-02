@@ -145,3 +145,26 @@ test("server invalidation refreshes another browser without heartbeat", async ({
     await expect(pb.locator("#shared p")).toHaveText(String(before+1));
   } finally {await a.close();await b.close();}
 });
+
+// Irreversible fixture shutdown must be the final test in this file.
+test("drain closes idle authorized sockets and rejects new connections", async ({page}) => {
+  await page.goto(base);
+  const result = await page.evaluate(async () => {
+    const session = JSON.parse(document.body.innerText);
+    const ws = new WebSocket("ws://127.0.0.1:18885/live");
+    const closed = new Promise(resolve => { ws.onclose = e => resolve(e.code); });
+    await new Promise((resolve,reject) => {
+      ws.onopen = () => ws.send(JSON.stringify({type:"bind",...session}));
+      ws.onmessage = e => JSON.parse(e.data).status === "ok" ? resolve() : reject(new Error("bind failed"));
+      ws.onerror = reject;
+    });
+    const drained = await (await fetch("/test-drain",{method:"POST"})).json();
+    const code = await closed;
+    const late = await new Promise(resolve => {
+      const next = new WebSocket("ws://127.0.0.1:18885/live");
+      next.onclose = e => resolve(e.code);
+    });
+    return {drained:drained.drained,code,late};
+  });
+  expect(result).toEqual({drained:true,code:1012,late:1012});
+});
