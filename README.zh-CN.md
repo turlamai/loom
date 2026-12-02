@@ -12,10 +12,10 @@ Loom 当前为开发预览版，尚未达到生产发布标准。框架结合显
 
 ## 快速开始
 
-安装 Racket 后，从可信源码目录执行：
+安装 Racket 后，安装已经通过验收的 v0.0.1 预览版：
 
 ```sh
-raco pkg install --auto --name loom-dev --link /absolute/path/to/loom
+raco pkg install --auto --name loom-dev https://github.com/turlamai/loom.git#v0.0.1
 raco loom new my-app --fullstack
 cd my-app
 raco loom migrate
@@ -24,6 +24,8 @@ raco loom dev --watch
 ```
 
 访问 http://127.0.0.1:8080/tasks/1 或 http://127.0.0.1:8080/openapi.json。创建最小 HTML 应用时省略 `--fullstack`。Loom 已注册到 Racket 官方 Package Catalog，`raco pkg install loom` 可安装当前 main 开发预览。
+
+开发框架本身时，改用 `raco pkg install --auto --name loom-dev --link /absolute/path/to/loom`。请选择一种安装方式，不要同时安装两个不同包名的 Loom。
 
 ## 框架功能
 
@@ -63,7 +65,7 @@ raco loom dev --watch
 
 默认仅监听本地回环地址。会话和实时状态为单进程内存数据，通知不持久化，开发自动重载通过重启应用实现。TLS、传输层限制、资源授权、凭据校验和部署策略需要显式配置。公开 API 不自动获得 CSRF 保护。迁移历史有版本记录但无内容校验和。Agent 验收执行可信项目代码，并非沙箱。Linux CI 覆盖单元、数据库、HTTP 与浏览器验收；完整跨平台和生产负载验证仍待完成。
 
-计划官网：https://loom.jrtx.site/ 。Rivet 和 Glaze 是独立的桌面框架。
+官网：https://loom.jrtx.site/ 。Rivet 和 Glaze 是独立的桌面框架。
 
 ## 许可证
 

@@ -12,10 +12,10 @@ Loom is a development preview, not a production-ready release. It combines expli
 
 ## Start here
 
-Install from a trusted checkout with Racket installed:
+Install the tested v0.0.1 preview with Racket installed:
 
 ```sh
-raco pkg install --auto --name loom-dev --link /absolute/path/to/loom
+raco pkg install --auto --name loom-dev https://github.com/turlamai/loom.git#v0.0.1
 raco loom new my-app --fullstack
 cd my-app
 raco loom migrate
@@ -24,6 +24,8 @@ raco loom dev --watch
 ```
 
 Open http://127.0.0.1:8080/tasks/1 or http://127.0.0.1:8080/openapi.json. For a minimal HTML application, omit `--fullstack`. Loom is registered on the Racket package catalog; `raco pkg install loom` installs the current development preview from main.
+
+For framework development, use `raco pkg install --auto --name loom-dev --link /absolute/path/to/loom` instead. Choose one installation method; do not install both package names together.
 
 ## Framework
 
@@ -63,7 +65,7 @@ Open http://127.0.0.1:8080/tasks/1 or http://127.0.0.1:8080/openapi.json. For a 
 
 The server listens on loopback by default. Session and live state are process-local, notifications are not durable, and development reload restarts the application. Configure TLS, transport limits, authorization, credential verification and deployment policies explicitly. Public APIs do not automatically receive CSRF protection. Migration history is versioned but not checksummed. Agent verification runs trusted project code, not a sandbox. Linux CI covers unit, database, HTTP and browser acceptance; full cross-platform and production load validation remain outstanding.
 
-The planned homepage is https://loom.jrtx.site/. Rivet and Glaze are independent desktop frameworks.
+The homepage is https://loom.jrtx.site/. Rivet and Glaze are independent desktop frameworks.
 
 ## License
 
