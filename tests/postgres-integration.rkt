@@ -74,7 +74,7 @@
   (define results (make-channel))
   (define concurrent-plan
     (list (migration 1 "tasks" void)
-          (migration 2 "concurrent" (lambda (tx)
+          (checked-migration 2 "concurrent" (make-string 64 #\a) (lambda (tx)
             (semaphore-post entered)
             (unless (sync/timeout 10 release) (error 'test "migration release timeout"))
             (query-exec tx "CREATE TABLE concurrent_migration (id INTEGER)")))))
@@ -93,7 +93,12 @@
   (check-true (or (and (equal? a '(2)) (equal? b '()))
                   (and (equal? b '(2)) (equal? a '()))))
   (with-db connect (lambda (c)
-    (check-equal? (length (applied-migrations c)) 2)))
+    (check-equal? (length (applied-migrations c)) 2)
+    (check-equal? (migrate! c concurrent-plan) '())
+    (check-exn #rx"checksum history" (lambda ()
+      (migrate! c (list (migration 1 "tasks" void)
+                        (checked-migration 2 "concurrent" (make-string 64 #\b) void)))))
+    (check-equal? (query-value c "SELECT count(*) FROM loom_schema_migration_checksums") 1)))
   (define pool (make-db-pool
     (lambda () (open-postgres #:database "loom_test" #:user "loom" #:password "loom-test-only" #:server "127.0.0.1" #:ssl 'no))
     #:max-connections 1))
