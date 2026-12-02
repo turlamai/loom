@@ -23,7 +23,7 @@ raco loom verify --json
 raco loom dev --watch
 ```
 
-Open http://127.0.0.1:8080/tasks/1 or http://127.0.0.1:8080/openapi.json. For a minimal HTML application, omit `--fullstack`. Catalog availability is not yet verified.
+Open http://127.0.0.1:8080/tasks/1 or http://127.0.0.1:8080/openapi.json. For a minimal HTML application, omit `--fullstack`. Loom is registered on the Racket package catalog; `raco pkg install loom` installs the current development preview from main.
 
 ## Framework
 
