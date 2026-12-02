@@ -7,6 +7,9 @@ test("homepage preferences and command copy", async ({page, context}) => {
   await expect(page.locator("html")).toHaveAttribute("data-kit-ready","true");
   await expect(page.locator("html")).toHaveAttribute("lang","en");
   await expect(page.locator("html")).toHaveAttribute("data-theme","light");
+  const install = "raco pkg install --auto --name loom-dev https://github.com/turlamai/loom.git#v0.0.1";
+  await expect(page.locator("#install-command")).toHaveText(install);
+  expect((await page.locator("#quickstart-command").textContent()).split("\n")[0]).toBe(install);
   for (const id of ["install-command","quickstart-command"]) {
     const code = await page.locator("#"+id).textContent();
     await page.locator('[data-loom-copy="'+id+'"]').click();
