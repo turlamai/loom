@@ -30,7 +30,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y libargon2-1
       - run: raco pkg install --auto --name loom-dev --link "$(pwd)"
       - run: raco test loom/main.rkt loom/html.rkt loom/http.rkt loom/forms.rkt loom/security.rkt loom/cookies.rkt loom/session.rkt loom/csrf.rkt loom/session-http.rkt loom/csrf-middleware.rkt loom/db.rkt loom/migrate.rkt loom/model.rkt loom/repository.rkt loom/live.rkt loom/live-registry.rkt loom/live-http.rkt loom/live-bus.rkt loom/live-notify.rkt loom/auth.rkt loom/auth-lifecycle.rkt loom/login-limit.rkt loom/openapi.rkt loom/db-pool.rkt loom/password.rkt loom/live-channel.rkt loom/live-websocket.rkt
-      - run: raco test loom/watch.rkt loom/acceptance.rkt
+      - run: raco test loom/watch.rkt loom/acceptance.rkt loom/observe.rkt
       - run: raco test tests/postgres-integration.rkt
       - run: raco scribble --htmls --dest /tmp/loom-manual loom/scribblings/loom.scrbl
       - run: raco make examples/hello.rkt
@@ -65,6 +65,6 @@ jobs:
           version: '8.18'
       - run: raco pkg install --auto --name loom-dev --link "${{ github.workspace }}"
       - run: raco test loom/main.rkt loom/html.rkt loom/http.rkt loom/forms.rkt loom/security.rkt loom/cookies.rkt loom/session.rkt loom/csrf.rkt loom/session-http.rkt loom/csrf-middleware.rkt loom/db.rkt loom/migrate.rkt loom/model.rkt loom/repository.rkt loom/live.rkt loom/live-registry.rkt loom/live-http.rkt loom/live-bus.rkt loom/live-notify.rkt loom/auth.rkt loom/auth-lifecycle.rkt loom/login-limit.rkt loom/openapi.rkt loom/db-pool.rkt loom/live-channel.rkt loom/live-websocket.rkt
-      - run: raco test loom/watch.rkt loom/acceptance.rkt
+      - run: raco test loom/watch.rkt loom/acceptance.rkt loom/observe.rkt
       - run: racket tests/portable-cli.rkt
       - run: raco scribble --htmls --dest manual-build loom/scribblings/loom.scrbl
