@@ -68,9 +68,7 @@
                   (with-handlers ([exn:fail? (lambda (_) (void))])
                     (call-with-semaphore send-lock
                       (lambda () (ws-close! conn #:status 1012))))
-                  ;; A closed transport may leave ws-recv-stream blocked.
-                  ;; Interrupt only the dedicated reader, never application code.
-                  (when reader (break-thread reader))))))
+                  (void)))))
            (define channel (make-live-channel registry
                              lookup #:on-bind bind #:max-bytes limit))
            (with-handlers ([exn:fail? (lambda (_) (ws-close! conn #:status 1011))])
@@ -98,6 +96,9 @@
                  (set! reader #f)
                  (when (exn:fail? raw) (raise raw))
                  (cond
+                   [(and drain (sync/timeout 0 (live-drain-stop-evt drain)))
+                    ;; The stop watcher owns the 1012 close handshake.
+                    (void)]
                    [(or (eof-object? raw) (ws-conn-closed? conn)) (ws-close! conn)]
                    [(> (bytes-length raw) limit) (ws-close! conn #:status 1009)]
                    [else
@@ -117,7 +118,10 @@
            (when notifier (kill-thread notifier))
            (when subscription (live-unsubscribe! bus owner subscription))
            (dynamic-wind void
-             (lambda () (semaphore-post slots) (ws-close! conn))
+             (lambda ()
+               (semaphore-post slots)
+               (unless (ws-conn-closed? conn)
+                 (ws-close! conn #:status (if (and drain (sync/timeout 0 (live-drain-stop-evt drain))) 1012 1000))))
              (lambda () (when token (live-drain-release! drain token))))))]))
   (ws-serve handle
             #:conn-headers (lambda (_line _headers req) (values '() req))
