@@ -32,6 +32,7 @@
        (define subscription #f)
        (define owner #f)
        (define notifier #f)
+       (define stopper #f)
        (define send-lock (make-semaphore 1))
        (define (lookup) (web-session-ref store req #:secure? secure?))
        (define (send result)
@@ -56,6 +57,16 @@
        (dynamic-wind
          void
          (lambda ()
+           ;; Close idle transports on stop without running application code
+           ;; in the shutdown coordinator. Serialize the close with sends.
+           (when drain
+             (set! stopper
+               (thread
+                (lambda ()
+                  (sync (live-drain-stop-evt drain))
+                  (with-handlers ([exn:fail? (lambda (_) (void))])
+                    (call-with-semaphore send-lock
+                      (lambda () (ws-close! conn #:status 1012))))))))
            (define channel (make-live-channel registry
                              lookup #:on-bind bind #:max-bytes limit))
            (with-handlers ([exn:fail? (lambda (_) (ws-close! conn #:status 1011))])
@@ -74,6 +85,7 @@
                         (ws-close! conn #:status 1008)
                         (loop))])))))
          (lambda ()
+           (when stopper (kill-thread stopper))
            (when notifier (kill-thread notifier))
            (when subscription (live-unsubscribe! bus owner subscription))
            (dynamic-wind void
