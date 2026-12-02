@@ -1,6 +1,6 @@
 #lang racket/base
 (require (prefix-in server: web-server/web-server)
-         web-server/dispatchers/dispatch-lift
+         (prefix-in lift: web-server/dispatchers/dispatch-lift)
          racket/async-channel)
 (provide start-http-listener http-listener? http-listener-port http-listener-stop!)
 (struct http-listener (port custodian lock stopped?) #:mutable)
