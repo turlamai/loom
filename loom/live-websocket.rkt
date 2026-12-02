@@ -33,6 +33,7 @@
        (define owner #f)
        (define notifier #f)
        (define stopper #f)
+       (define reader #f)
        (define send-lock (make-semaphore 1))
        (define (lookup) (web-session-ref store req #:secure? secure?))
        (define (send result)
@@ -66,26 +67,53 @@
                   (sync (live-drain-stop-evt drain))
                   (with-handlers ([exn:fail? (lambda (_) (void))])
                     (call-with-semaphore send-lock
-                      (lambda () (ws-close! conn #:status 1012))))))))
+                      (lambda () (ws-close! conn #:status 1012))))
+                  ;; A closed transport may leave ws-recv-stream blocked.
+                  ;; Interrupt only the dedicated reader, never application code.
+                  (when reader (break-thread reader))))))
            (define channel (make-live-channel registry
                              lookup #:on-bind bind #:max-bytes limit))
            (with-handlers ([exn:fail? (lambda (_) (ws-close! conn #:status 1011))])
              (let loop ()
                (unless (ws-conn-closed? conn)
-                 (define in (ws-recv-stream conn))
-                 (define raw (read-bytes (add1 limit) in))
+                 (define result-channel (make-channel))
+                 (set! reader
+                   (thread
+                    (lambda ()
+                      (define result
+                        (with-handlers ([exn:break? (lambda (_) eof)]
+                                        [exn:fail? values])
+                          (define in (ws-recv-stream conn))
+                          (define raw (read-bytes (add1 limit) in))
+                          (unless (or (eof-object? raw) (> (bytes-length raw) limit))
+                            (close-input-port in))
+                          raw))
+                      (channel-put result-channel result))))
+                 (define raw
+                   (if drain
+                       (sync result-channel
+                             (wrap-evt (live-drain-stop-evt drain) (lambda (_) eof)))
+                       (sync result-channel)))
+                 (kill-thread reader)
+                 (set! reader #f)
+                 (when (exn:fail? raw) (raise raw))
                  (cond
                    [(or (eof-object? raw) (ws-conn-closed? conn)) (ws-close! conn)]
                    [(> (bytes-length raw) limit) (ws-close! conn #:status 1009)]
                    [else
-                    (close-input-port in)
                     (define result (channel raw))
                     (send result)
                     (if (member (hash-ref result 'error #f) '("forbidden" "closed" "instance-not-found"))
                         (ws-close! conn #:status 1008)
                         (loop))])))))
          (lambda ()
-           (when stopper (kill-thread stopper))
+           (when reader (kill-thread reader))
+           (when stopper
+             ;; Give the close watcher ownership of the restart handshake.
+             ;; If shutdown is active, wait for it before releasing the token.
+             (if (and drain (sync/timeout 0 (live-drain-stop-evt drain)))
+                 (thread-wait stopper)
+                 (kill-thread stopper)))
            (when notifier (kill-thread notifier))
            (when subscription (live-unsubscribe! bus owner subscription))
            (dynamic-wind void
