@@ -1,9 +1,17 @@
 #lang racket/base
 (require db racket/list)
-(provide migration migration? migrate! applied-migrations)
+(provide migration migration? checked-migration migrate! applied-migrations)
 ;; Explicit, append-only migration ledger. PostgreSQL callers serialize
 ;; through a transaction-scoped advisory lock; SQLite uses BEGIN IMMEDIATE.
 (struct migration (version description up) #:transparent)
+;; The digest identifies caller-owned migration source, not a procedure object.
+(struct migration-with-checksum migration (checksum) #:transparent)
+(define (checked-migration version description checksum up)
+  (unless (and (string? checksum) (regexp-match? #px"^[0-9a-f]{64}$" checksum))
+    (raise-argument-error 'checked-migration "64 lowercase hexadecimal SHA-256 characters" checksum))
+  (migration-with-checksum version description up (string->immutable-string checksum)))
+(define (migration-checksum m)
+  (and (migration-with-checksum? m) (migration-with-checksum-checksum m)))
 (define (validate-plan plan)
   (unless (and (list? plan)
                (andmap (lambda (m)
@@ -18,6 +26,8 @@
     (error 'migrate! "versions must be consecutive and ordered from 1")))
 (define (ensure-ledger! conn)
   (query-exec conn "CREATE TABLE IF NOT EXISTS loom_schema_migrations (version INTEGER PRIMARY KEY, description TEXT NOT NULL)"))
+(define (ensure-checksums! conn)
+  (query-exec conn "CREATE TABLE IF NOT EXISTS loom_schema_migration_checksums (version INTEGER PRIMARY KEY REFERENCES loom_schema_migrations(version), checksum TEXT NOT NULL)"))
 (define (read-ledger conn)
   (query-rows conn "SELECT version, description FROM loom_schema_migrations ORDER BY version"))
 (define (applied-migrations conn)
@@ -37,21 +47,62 @@
         ;; Acquire before creating or reading the ledger.
         (query-exec conn "SELECT pg_advisory_xact_lock(1279872845, 1)"))
       (ensure-ledger! conn)
+      (ensure-checksums! conn)
       (define recorded (read-ledger conn))
       (define expected (map (lambda (m) (vector (migration-version m) (migration-description m))) plan))
       (unless (and (<= (length recorded) (length expected))
                    (equal? recorded (take expected (length recorded))))
         (error 'migrate! "migration history differs from plan"))
+      ;; Never silently certify a previously applied legacy migration.
+      ;; Check every recorded checksum before executing any pending migration.
+      (define recorded-checksums
+        (for/hash ([row (in-list (query-rows conn "SELECT version, checksum FROM loom_schema_migration_checksums"))])
+          (values (vector-ref row 0) (vector-ref row 1))))
+      (define applied-plan (take plan (length recorded)))
+      (define expected-checksums
+        (for/hash ([m (in-list applied-plan)] #:when (migration-checksum m))
+          (values (migration-version m) (migration-checksum m))))
+      (unless (equal? recorded-checksums expected-checksums)
+        (error 'migrate! "migration checksum history differs from plan"))
       (for/list ([m (in-list (drop plan (length recorded)))])
         ((migration-up m) conn)
         (if (eq? (dbsystem-name (connection-dbsystem conn)) 'postgresql)
             (query-exec conn "INSERT INTO loom_schema_migrations (version, description) VALUES ($1, $2)" (migration-version m) (migration-description m))
             (query-exec conn "INSERT INTO loom_schema_migrations (version, description) VALUES (?, ?)" (migration-version m) (migration-description m)))
+        (when (migration-checksum m)
+          (query-exec conn
+            (if (eq? dialect 'postgresql)
+                "INSERT INTO loom_schema_migration_checksums (version, checksum) VALUES ($1, $2)"
+                "INSERT INTO loom_schema_migration_checksums (version, checksum) VALUES (?, ?)")
+            (migration-version m) (migration-checksum m)))
         (migration-version m)))
     #:isolation (if (eq? dialect 'postgresql) 'read-committed #f)
     #:option (if (eq? dialect 'sqlite3) 'immediate #f)))
 (module+ test
   (require rackunit "db.rkt")
+  (with-db (lambda () (open-sqlite 'memory))
+    (lambda (c)
+      (define digest (make-string 64 #\a))
+      (define legacy (migration 1 "legacy" void))
+      ;; Simulate the ledger created by earlier Loom versions.
+      (ensure-ledger! c)
+      (query-exec c "INSERT INTO loom_schema_migrations VALUES (1, 'legacy')")
+      (define checked (checked-migration 2 "checked" digest
+        (lambda (tx) (query-exec tx "CREATE TABLE checked_test (id INTEGER)"))))
+      (define plan (list legacy checked))
+      (check-equal? (migrate! c plan) '(2))
+      (check-equal? (migrate! c plan) '())
+      (check-equal? (applied-migrations c) (list (vector 1 "legacy") (vector 2 "checked")))
+      (check-exn #rx"checksum history" (lambda ()
+        (migrate! c (list legacy (checked-migration 2 "checked" (make-string 64 #\b) void)))))
+      (check-exn #rx"checksum history" (lambda () (migrate! c (list legacy (migration 2 "checked" void)))))
+      (check-exn #rx"checksum history" (lambda ()
+        (migrate! c (list (checked-migration 1 "legacy" digest void) checked))))
+      (check-exn exn:fail:contract? (lambda () (checked-migration 3 "invalid" "bad" void)))
+      (check-exn #rx"abort" (lambda () (migrate! c (append plan (list
+        (checked-migration 3 "failed" digest (lambda (tx) (error 'test "abort"))))))))
+      (check-equal? (query-value c "SELECT count(*) FROM loom_schema_migration_checksums") 1)
+      (check-equal? (migrate! c plan) '())))
   (with-db (lambda () (open-sqlite 'memory))
     (lambda (c)
       (define first (migration 1 "tasks" (lambda (tx)
