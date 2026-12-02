@@ -23,7 +23,7 @@ raco loom verify --json
 raco loom dev --watch
 ```
 
-访问 http://127.0.0.1:8080/tasks/1 或 http://127.0.0.1:8080/openapi.json。创建最小 HTML 应用时省略 `--fullstack`。尚未确认官方 Package Catalog 可用性。
+访问 http://127.0.0.1:8080/tasks/1 或 http://127.0.0.1:8080/openapi.json。创建最小 HTML 应用时省略 `--fullstack`。Loom 已注册到 Racket 官方 Package Catalog，`raco pkg install loom` 可安装当前 main 开发预览。
 
 ## 框架功能
 
