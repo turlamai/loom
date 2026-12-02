@@ -1,12 +1,13 @@
 #lang racket/base
-(require net/rfc6455 net/url json web-server/http "http.rkt" "session-http.rkt" "live-channel.rkt" "live-bus.rkt" "live-registry.rkt")
+(require net/rfc6455 net/url json web-server/http "http.rkt" "session-http.rkt" "live-channel.rkt" "live-bus.rkt" "live-registry.rkt" "live-drain.rkt")
 (provide serve-live-websocket)
 ;; Dedicated loopback listener. Deploy behind a TLS reverse proxy.
 (define (serve-live-websocket store registry #:origin origin #:port [port 8081]
                               #:secure? [secure? #t] #:max-connections [maximum 64]
                               #:max-bytes [limit 16384]
-                              #:bus [bus #f] #:resolve-topic [resolve-topic #f])
-  (unless (and (string? origin) (regexp-match? #px"^https?://[A-Za-z0-9.:-]+$" origin)
+                              #:bus [bus #f] #:resolve-topic [resolve-topic #f]
+                              #:drain [drain #f])
+  (unless (and (or (not drain) (live-drain? drain)) (string? origin) (regexp-match? #px"^https?://[A-Za-z0-9.:-]+$" origin)
                (or (and (not bus) (not resolve-topic))
                    (and bus (procedure? resolve-topic) (procedure-arity-includes? resolve-topic 2)))
                (exact-integer? maximum) (<= 1 maximum 1024)
@@ -19,10 +20,14 @@
          (equal? (map path/param-path (url-path (request-uri req))) '("live"))
          (web-session-ref store req #:secure? secure?)))
   (define (handle conn req)
+    (define token #f)
     (cond
       [(not (and (ws-conn-supports-fragmentation? conn) (allowed? req)))
        (ws-close! conn #:status 1008)]
       [(not (semaphore-try-wait? slots)) (ws-close! conn #:status 1013)]
+      [(and drain (not (begin (set! token (live-drain-admit! drain)) token)))
+       (semaphore-post slots)
+       (ws-close! conn #:status 1012)]
       [else
        (define subscription #f)
        (define owner #f)
@@ -71,7 +76,9 @@
          (lambda ()
            (when notifier (kill-thread notifier))
            (when subscription (live-unsubscribe! bus owner subscription))
-           (semaphore-post slots) (ws-close! conn)))]))
+           (dynamic-wind void
+             (lambda () (semaphore-post slots) (ws-close! conn))
+             (lambda () (when token (live-drain-release! drain token))))))]))
   (ws-serve handle
             #:conn-headers (lambda (_line _headers req) (values '() req))
             #:port port #:listen-ip "127.0.0.1"))
