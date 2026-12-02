@@ -1,6 +1,6 @@
 #lang racket/base
 (provide make-live-drain live-drain? live-drain-admit! live-drain-release!
-         live-drain-stop! live-drain-wait live-drain-snapshot)
+         live-drain-stop! live-drain-wait live-drain-snapshot live-drain-stop-evt)
 (struct live-drain (lock stopping done active) #:mutable)
 (define (make-live-drain)
   (live-drain (make-semaphore 1) (make-semaphore 0) (make-semaphore 0) (make-hasheq)))
@@ -22,6 +22,8 @@
     (lambda ()
       (hash-remove! (live-drain-active d) token)
       (signal-done! d))))
+(define (live-drain-stop-evt d)
+  (semaphore-peek-evt (live-drain-stopping d)))
 ;; Stop returns a broadcast event that remains ready. Transport adapters
 ;; can observe it without consuming another connection's notification.
 (define (live-drain-stop! d)
@@ -47,7 +49,10 @@
   (define b (live-drain-admit! d))
   (check-not-equal? a b)
   (check-equal? (hash-ref (live-drain-snapshot d) 'active) 2)
+  (define before-stop (live-drain-stop-evt d))
+  (check-false (sync/timeout 0 before-stop))
   (define stop (live-drain-stop! d))
+  (check-not-false (sync/timeout 0 before-stop))
   (check-not-false (sync/timeout 0 stop))
   (check-not-false (sync/timeout 0 stop))
   (check-false (live-drain-admit! d))
