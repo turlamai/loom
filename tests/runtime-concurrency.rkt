@@ -1,0 +1,86 @@
+#lang racket/base
+(require rackunit racket/async-channel racket/port net/url
+         loom/main loom/runtime)
+;; Bounded loopback regression: not a throughput SLA.
+(define parallelism 8)
+(define rounds 16)
+(define entered (make-semaphore 0))
+(define release (make-semaphore 0))
+(define results (make-async-channel))
+(define logs (make-async-channel))
+(define rt
+  (start-runtime
+   (list (route #"GET" "/work"
+                (lambda (_)
+                  (html-response '(p "work-ok"))))
+         (route #"GET" "/hold"
+                (lambda (_)
+                  (semaphore-post entered)
+                  (unless (sync/timeout 15 release)
+                    (error 'hold "test barrier timed out"))
+                  (html-response '(p "hold-ok")))))
+   #:port 0 #:log-capacity 1024
+   #:write-event (lambda (event) (async-channel-put logs event))))
+(define workers '())
+(define (get path)
+  (call/input-url
+   (string->url (format "http://127.0.0.1:~a~a" (runtime-port rt) path))
+   get-pure-port port->string))
+(define (spawn path count)
+  (define worker
+    (thread
+     (lambda ()
+       (async-channel-put
+        results
+        (with-handlers ([exn:fail? values])
+          (for/list ([i (in-range count)]) (get path)))))))
+  (set! workers (cons worker workers)))
+(define (collect count expected)
+  (for ([i (in-range count)])
+    (define result (sync/timeout 30 results))
+    (when (exn:fail? result) (raise result))
+    (check-pred list? result)
+    (when (list? result)
+      (check-equal? (length result) (if (equal? expected #rx"work-ok") rounds 1))
+      (for ([body (in-list result)])
+        (check-regexp-match expected body)))))
+(dynamic-wind
+ void
+ (lambda ()
+   (for ([i (in-range parallelism)]) (spawn "/work" rounds))
+   (collect parallelism #rx"work-ok")
+   (for ([i (in-range parallelism)]) (spawn "/hold" 1))
+   (for ([i (in-range parallelism)])
+     (check-not-false (sync/timeout 15 entered)))
+   (define before (runtime-snapshot rt))
+   (check-equal? (hash-ref (hash-ref before 'http) 'active) parallelism)
+   (check-false (runtime-stop! rt #:timeout 0))
+   (check-false (hash-ref (hash-ref (runtime-snapshot rt) 'http) 'accepting))
+   (check-regexp-match #rx"service_unavailable" (get "/work"))
+   (for ([i (in-range parallelism)]) (semaphore-post release))
+   (collect parallelism #rx"hold-ok")
+   (check-true (runtime-stop! rt #:timeout 10))
+   (define after (runtime-snapshot rt))
+   (define m (hash-ref after 'metrics))
+   (define l (hash-ref after 'logs))
+   (define expected (* parallelism (add1 rounds)))
+   (for ([key '(started completed status_2xx)])
+     (check-equal? (hash-ref m key) expected))
+   (check-equal? (hash-ref m 'active) 0)
+   (check-equal? (hash-ref m 'exceptions) 0)
+   (for ([key '(accepted delivered)])
+     (check-equal? (hash-ref l key) expected))
+   (for ([key '(pending failed dropped)])
+     (check-equal? (hash-ref l key) 0))
+   (define ids
+     (for/list ([i (in-range expected)])
+       (define event (sync/timeout 1 logs))
+       (check-pred hash? event)
+       (and (hash? event) (hash-ref event 'request_id #f))))
+   (check-true (andmap (lambda (id) (and (string? id) (regexp-match? #px"^[0-9a-f]{32}$" id))) ids))
+   (check-equal? (hash-count (for/hash ([id (in-list ids)]) (values id #t))) expected))
+ (lambda ()
+   (for ([i (in-range parallelism)]) (semaphore-post release))
+   (for ([worker (in-list workers)])
+     (unless (sync/timeout 2 worker) (kill-thread worker)))
+   (runtime-stop! rt #:timeout 10)))
