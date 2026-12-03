@@ -146,6 +146,69 @@ test("server invalidation refreshes another browser without heartbeat", async ({
   } finally {await a.close();await b.close();}
 });
 
+// Exercise repeated reconnect and message handling before
+// the irreversible shutdown test. A longer soak can opt in via environment.
+test("repeated real socket traffic and reconnect preserve component state", async ({page}) => {
+  const rounds = Number(process.env.LOOM_WS_SOAK_ROUNDS || "6");
+  if (!Number.isSafeInteger(rounds) || rounds < 1 || rounds > 10000)
+    throw new Error("LOOM_WS_SOAK_ROUNDS must be 1..10000");
+  test.setTimeout(Math.max(30000, rounds * 10000));
+  await page.goto(base);
+  const stats = await page.evaluate(async rounds => {
+    const clients = 4, events = 8;
+    const session = JSON.parse(document.body.innerText);
+    let version = 0, connections = 0, messages = 0;
+    async function connect() {
+      const ws = new WebSocket("ws://127.0.0.1:18885/live");
+      await new Promise((resolve,reject) => {
+        const timer = setTimeout(()=>{ws.close();reject(new Error("open timeout"));},5000);
+        ws.onopen=()=>{clearTimeout(timer);resolve();};
+        ws.onerror=()=>{clearTimeout(timer);reject(new Error("open failed"));};
+        ws.onclose=()=>{clearTimeout(timer);reject(new Error("closed before open"));};
+      });
+      connections++;
+      return ws;
+    }
+    function send(ws,message) {
+      return new Promise((resolve,reject)=>{
+        const timer=setTimeout(()=>reject(new Error("message timeout")),5000);
+        ws.onmessage=e=>{clearTimeout(timer);messages++;resolve(JSON.parse(e.data));};
+        ws.onclose=()=>{clearTimeout(timer);reject(new Error("unexpected close"));};
+        ws.onerror=()=>{clearTimeout(timer);reject(new Error("socket error"));};
+        ws.send(JSON.stringify(message));
+      });
+    }
+    function verify(result, expected) {
+      if(result.status!=="ok" || result.version!==expected)
+        throw new Error("unexpected version: "+JSON.stringify(result));
+    }
+    async function close(ws) {
+      if(ws.readyState===WebSocket.CLOSED)return;
+      await new Promise((resolve,reject)=>{
+        const timer=setTimeout(()=>reject(new Error("close timeout")),5000);
+        ws.onclose=()=>{clearTimeout(timer);resolve();};
+        ws.close(1000);
+      });
+    }
+    for(let round=0;round<rounds;round++){
+      const sockets=[];
+      try {
+        for(let i=0;i<clients;i++)sockets.push(await connect());
+        for(const ws of sockets)verify(await send(ws,{type:"bind",...session}),version);
+        // Serial writes, concurrent live connections. Each peer observes the
+        // latest version; no speculative retry or duplicate event replay.
+        for(let i=0;i<events;i++){
+          const ws=sockets[i%clients];
+          verify(await send(ws,{type:"event",version,event:"inc",payload:null}),++version);
+        }
+        for(const ws of sockets)verify(await send(ws,{type:"snapshot"}),version);
+      } finally {await Promise.all(sockets.map(close));}
+    }
+    return {version,connections,messages};
+  },rounds);
+  expect(stats).toEqual({version:rounds*8,connections:rounds*4,messages:rounds*16});
+});
+
 // Irreversible fixture shutdown must be the final test in this file.
 test("drain closes idle authorized sockets and rejects new connections", async ({page}) => {
   await page.goto(base);
