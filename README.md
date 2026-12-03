@@ -36,12 +36,15 @@ For framework development, use `raco pkg install --auto --name loom-dev --link /
 | Security | Sessions, cookies, CSRF, principal resolution, role and resource policies, login limits, Argon2id helpers |
 | API | OpenAPI 3.1, typed request/query/response models, alternative errors, session access and protected write CSRF |
 | Live | Versioned components, session-owned registry, HTTP events, snapshots, notifications, WebSocket push and recovery |
+| Runtime (main) | Managed loopback HTTP listener, request IDs, metrics, health checks, bounded asynchronous logs and cooperative shutdown |
 | Tools | Project scaffolding, development restart, migration CLI, tests, JSON inspection and acceptance runner |
 
 ## Documentation
 
 - [Scribble manual](loom/scribblings/loom.scrbl) — installed with the package; use `raco docs loom`.
 - [Module guides](docs/)
+- [Managed runtime (main)](docs/production-runtime.md)
+- [Changelog](CHANGELOG.md)
 - [API reference](docs/api-reference.md)
 - [Security release review](docs/security-release.md)
 - [Release process](docs/releasing.md)
@@ -63,7 +66,7 @@ For framework development, use `raco pkg install --auto --name loom-dev --link /
 
 ## Boundaries
 
-The server listens on loopback by default. Session and live state are process-local, notifications are not durable, and development reload restarts the application. Configure TLS, transport limits, authorization, credential verification and deployment policies explicitly. Public APIs do not automatically receive CSRF protection. Migration history supports opt-in caller-supplied SHA-256 checksums; legacy entries remain versioned without content verification. Agent verification runs trusted project code, not a sandbox. Linux CI covers unit, database, HTTP and browser acceptance; full cross-platform and production load validation remain outstanding.
+The server listens on loopback by default. Session and live state are process-local, notifications are not durable, and development reload restarts the application. Configure TLS, transport limits, authorization, credential verification and deployment policies explicitly. Public APIs do not automatically receive CSRF protection. Migration history supports opt-in caller-supplied SHA-256 checksums; legacy entries remain versioned without content verification. Agent verification runs trusted project code, not a sandbox. Linux CI covers unit, database, HTTP and browser acceptance; portable core CI covers Windows and macOS. Representative production load and deployment validation remain outstanding. Runtime features listed for main are not included in the v0.0.1 tag.
 
 The homepage is https://loom.jrtx.site/. Rivet and Glaze are independent desktop frameworks.
 
