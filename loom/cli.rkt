@@ -1,7 +1,7 @@
 #lang racket/base
 (require racket/file racket/path racket/list racket/system json "db.rkt" "migrate.rkt" "watch.rkt" "acceptance.rkt")
 (provide run-cli)
-(define version "0.0.1")
+(define version "0.0.2")
 (define (usage)
   (displayln "raco loom new <directory> [--fullstack] | dev [--watch] | test | doctor | inspect --json | migrate [--json] | verify --json | --version"))
 (define app-source "#lang racket/base\n(require loom)\n(define app (make-app (list (route #\"GET\" \"/\" (lambda (req) (html-response '(html (head (title \"Loom\")) (body (h1 \"Hello, Loom!\")))))))))\n(module+ main (serve app))\n")

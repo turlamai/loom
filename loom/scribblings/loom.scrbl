@@ -39,7 +39,7 @@ Use @racket[open-sqlite], @racket[open-postgres], @racket[with-db] and @racket[w
 Repositories map explicit models to existing tables. CRUD, bounded filtered queries, counts and parent/child associations are supported. Use explicit primary keys, parameterized queries and application-owned authorization.
 
 @defmodule[loom/migrate]
-Numbered migrations run transactionally with database locking on SQLite and PostgreSQL. Existing versions and descriptions are checked, but migration contents are not checksummed. There is no automatic down migration.
+Numbered migrations run transactionally with database locking on SQLite and PostgreSQL. Existing versions and descriptions are checked. Optional @racket[checked-migration] records a caller-supplied SHA-256 checksum for new versions; legacy entries are not retroactively certified. There is no automatic down migration.
 
 @defmodule[loom/db-pool]
 Connection pooling is bounded. Applications must manage connection session state; pooled connections do not automatically reset all settings.
@@ -64,6 +64,13 @@ raco loom verify --json
 raco loom migrate --json
 }|
 The verification command reads the versioned acceptance contract and runs allowlisted checks. Failed checks return a nonzero exit status. Project code is trusted, not sandboxed. The development watcher restarts a child process on source changes; it is not state-preserving hot reload.
+
+@section{Managed runtime}
+@defmodule[loom/runtime]
+Use @racket[start-runtime] for an opt-in loopback listener with request admission, request IDs, HTTP metrics, health routes and bounded asynchronous logging. Use @racket[runtime-port] and @racket[runtime-snapshot] to inspect the runtime. @racket[runtime-stop!] performs cooperative shutdown with a shared wait budget and returns false on timeout; retry from outside admitted handlers. It does not guarantee response delivery, own database resources or stop a separately managed WebSocket listener.
+
+@defmodule[loom/live-drain]
+An optional live drain coordinates WebSocket admission and restart closure. Pass the same drain to the runtime and WebSocket server. Transport errors and blocked application handlers may delay completion.
 
 @section{Deployment boundaries}
 Use TLS, external request limits, secure cookies, credential verification, login rate limits and resource authorization. Session state and live registries are in memory; multi-process coordination is not provided. Cross-platform deployment and load testing remain release gates.

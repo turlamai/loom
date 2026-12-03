@@ -21,3 +21,5 @@ Before a preview tag, review current CI results on the intended main revision, o
 现有自动化测试覆盖请求解析、HTML 构造、会话轮换、认证授权、CSRF、数据库参数化查询及实时通信归属等基础安全契约。部署者仍须负责 TLS、传输层限制、资源授权、凭据管理、敏感响应禁止缓存及数据库最小权限。Agent 命令白名单不等同于代码沙箱。公开写接口不会自动获得 CSRF 保护。单进程会话与实时状态不支持跨进程共享。稳定生产版发布前仍需威胁建模、依赖审查、负载测试及原生运行时跨平台验收。不得将本清单视为独立安全审计报告。
 
 Report suspected vulnerabilities privately using the repository owner's private security reporting channel if available. Avoid publishing credentials, session tokens or exploit details in public issues.
+
+For the integrated runtime deployment contract and candidate-specific evidence gates, see [deployment acceptance](deployment-acceptance.md).

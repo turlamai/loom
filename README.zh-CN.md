@@ -36,12 +36,15 @@ raco loom dev --watch
 | 安全 | 会话、Cookie、CSRF、身份解析、角色及资源策略、登录限流、Argon2id 工具 |
 | API | OpenAPI 3.1、类型化请求/查询/响应、业务错误、会话权限与受保护写操作 CSRF |
 | 实时 | 版本化组件、会话归属注册表、HTTP 事件、快照、通知、WebSocket 推送及恢复 |
+| 运行时（main） | 托管回环 HTTP 监听器、请求 ID、指标、健康检查、有界异步日志及协作式停机 |
 | 工具 | 工程生成、开发自动重启、迁移 CLI、测试、JSON 检查与验收执行器 |
 
 ## 文档
 
 - [Scribble 官方手册](loom/scribblings/loom.scrbl)：随包安装，通过 `raco docs loom` 查看。
 - [模块指南](docs/)
+- [托管运行时（main）](docs/production-runtime.md)
+- [版本变更记录](CHANGELOG.md)
 - [API 参考](docs/api-reference.md)
 - [安全发布检查](docs/security-release.md)
 - [发布流程](docs/releasing.md)
@@ -63,7 +66,7 @@ raco loom dev --watch
 
 ## 使用边界
 
-默认仅监听本地回环地址。会话和实时状态为单进程内存数据，通知不持久化，开发自动重载通过重启应用实现。TLS、传输层限制、资源授权、凭据校验和部署策略需要显式配置。公开 API 不自动获得 CSRF 保护。迁移历史支持可选的调用方 SHA-256 校验值；旧迁移仅保留版本记录，不追溯验证内容。Agent 验收执行可信项目代码，并非沙箱。Linux CI 覆盖单元、数据库、HTTP 与浏览器验收；完整跨平台和生产负载验证仍待完成。
+默认仅监听本地回环地址。会话和实时状态为单进程内存数据，通知不持久化，开发自动重载通过重启应用实现。TLS、传输层限制、资源授权、凭据校验和部署策略需要显式配置。公开 API 不自动获得 CSRF 保护。迁移历史支持可选的调用方 SHA-256 校验值；旧迁移仅保留版本记录，不追溯验证内容。Agent 验收执行可信项目代码，并非沙箱。Linux CI 覆盖单元、数据库、HTTP 与浏览器验收；Windows 和 macOS 覆盖可移植核心测试。代表性生产负载和部署验收仍待完成。标注 main 的运行时功能不包含在 v0.0.1 标签中。
 
 官网：https://loom.jrtx.site/ 。Rivet 和 Glaze 是独立的桌面框架。
 
