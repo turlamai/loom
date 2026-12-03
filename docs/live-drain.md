@@ -1,0 +1,5 @@
+# WebSocket drain
+
+Create `(make-live-drain)` from `loom/live-drain` and pass it as `#:drain` to `serve-live-websocket`. Calling `live-drain-stop!` closes admission for authorized connections and broadcasts a stop event. Each admitted handler has a watcher which requests transport close with status 1012, serialized with application sends. Newly upgraded authorized connections are closed with 1012 when the gate is closed (other validation and capacity checks still apply). `live-drain-wait` returns #t when stopped and all tracked handlers have completed cleanup, or #f on timeout. The gate is one-way and local to the process. Slow writes, uncooperative handlers and transport close failures may delay drain; no forced termination guarantee. Do not release shared resources after a timeout. HTTP upgrades themselves are not prevented. The browser fixture exposes a shutdown probe only with LOOM_TEST_DRAIN=1; never enable it in deployment.
+
+中文：停止准入后向已建立连接请求发送 1012 关闭帧，并等待连接处理及清理完成。慢速写入、业务阻塞或传输异常可能导致排空超时，不得在超时后直接释放共享资源。浏览器真实网络回归测试已加入 CI，验收结果待确认。

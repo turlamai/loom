@@ -1,0 +1,7 @@
+# Integrated runtime / 生产服务运行接口
+
+`loom/runtime` composes the managed loopback listener, request drain, request IDs, metrics and bounded event sink. `(start-runtime routes #:port 8080 #:write-event writer)` returns a runtime handle. `runtime-port` gives the bound port and `runtime-snapshot` returns component snapshots (not a globally atomic snapshot). `/livez` and `/readyz` are reserved routes in this opt-in API. Supply `#:ready?` for dependency checks, and optionally the same `#:live-drain` object passed to a separately owned WebSocket service.
+
+`(runtime-stop! rt #:timeout 10)` stops admission, signals live drain, waits for HTTP handlers and live handlers, closes the event sink, then stops the HTTP listener. Returns #f on cooperative wait timeout; retry from an external coordinator. The budget applies to waits after acquiring the stop lock, not forced transport shutdown. Do not call from an admitted request. A successful result means handler drain and worker exit, not guaranteed log delivery; inspect log failure counters. Response streaming, socket delivery, detached tasks, WebSocket listener stop, signals and database resources remain application-owned. Stop those independently before releasing their resources. Rejected requests after drain are not included in metrics/logs. Health endpoints also return 503 after admission closes. No automatic external exposure or TLS configuration.
+
+中文：统一运行接口组合 HTTP 监听器、请求准入、请求 ID、指标及异步日志。支持共享停机等待预算和超时重试；WebSocket 监听器、数据库及后台任务仍由应用负责。此接口默认仅监听回环地址。停机不保证网络响应已经发送完毕，流式服务需要单独协调。

@@ -1,6 +1,6 @@
 #lang racket/base
 (require loom loom/live loom/html loom/session loom/session-http loom/live-registry
-         loom/live-websocket loom/live-bus loom/http web-server/http racket/runtime-path racket/file)
+         loom/live-websocket loom/live-drain loom/live-bus loom/http web-server/http racket/runtime-path racket/file)
 (define-runtime-path assets "../../loom/assets")
 (define (asset name)
   (lambda (req)
@@ -26,12 +26,18 @@
   (define resp (json-response (hasheq 'id id 'csrf (web-session-csrf state))))
   (struct-copy response resp [headers (cons cookie (response-headers resp))]))
 (module+ main
+  (define drain (make-live-drain))
   (define stop (serve-live-websocket sessions registry #:origin "http://127.0.0.1:18884"
-                                    #:port 18885 #:secure? #f #:bus bus
+                                    #:port 18885 #:secure? #f #:bus bus #:drain drain
                                     #:resolve-topic (lambda (state id)
                                       (and (eq? (web-session-data state) 'shared) "shared-counter"))))
   (dynamic-wind void
     (lambda () (serve (make-app (list (route #"GET" "/" bootstrap)
+      (route #"POST" "/test-drain" (lambda (req)
+        (if (equal? (getenv "LOOM_TEST_DRAIN") "1")
+            (begin (live-drain-stop! drain)
+                   (json-response (hasheq 'drained (live-drain-wait drain #:timeout 5))))
+            (json-response (hasheq 'error "not_found") #:code 404))))
       (route #"GET" "/shared" (lambda (req) (bootstrap req #:shared? #t)))
       (route #"GET" "/assets/live.mjs" (asset "live.mjs"))
       (route #"GET" "/assets/live-socket.mjs" (asset "live-socket.mjs"))
