@@ -13,7 +13,7 @@
 
 ### Validation
 
-Integrated runtime baseline (#90) passed Linux, macOS, Windows and performance CI, including Chromium WebSocket shutdown regression. Candidate-specific CI, HTTP concurrency regression (#91), repeatable WebSocket regression (#92) and deployment acceptance documentation (#93) remain release preparation gates until merged and verified. No production throughput, long-duration resource stability or independent security audit is claimed.
+Integrated runtime baseline (#90) passed Linux, macOS, Windows and performance CI, including Chromium WebSocket shutdown regression. HTTP concurrency regression (#91) passed all three platforms and performance CI and is merged. The integrated release candidate at eea0cad passed Linux, Windows and performance CI, including repeatable WebSocket regression (#92); macOS and final candidate validation remain pending. Deployment acceptance documentation (#93) is included in the candidate. No production throughput, long-duration resource stability or independent security audit is claimed.
 
 ### Compatibility and boundaries
 
