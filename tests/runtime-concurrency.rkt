@@ -41,7 +41,7 @@
     (when (exn:fail? result) (raise result))
     (check-pred list? result)
     (when (list? result)
-      (check-not-false (pair? result))
+      (check-equal? (length result) (if (equal? expected #rx"work-ok") rounds 1))
       (for ([body (in-list result)])
         (check-regexp-match expected body)))))
 (dynamic-wind
