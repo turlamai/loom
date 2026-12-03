@@ -13,6 +13,22 @@ Signatures below use Racket keyword notation; brackets indicate optional argumen
 | `(html-response tree)` | Returns an HTML response from trusted X-expressions. |
 | `(serve app #:port [port 8080])` | Starts the loopback development listener. |
 
+## Managed runtime — `loom/runtime`
+
+```racket
+(start-runtime routes #:port [port 8080]
+  #:write-event [writer void] #:log-capacity [capacity 256]
+  #:ready? [ready? (lambda () #t)] #:live-drain [live #f])
+```
+
+Starts a managed loopback HTTP listener with request admission, correlation IDs, metrics, health routes and asynchronous logging. Port zero requests an ephemeral port. The health routes /livez and /readyz are reserved.
+
+- `(runtime-port rt)`: actual bound port.
+- `(runtime-snapshot rt)`: component-level HTTP, metrics, logs and live snapshots, not a globally atomic snapshot.
+- `(runtime-stop! rt #:timeout [timeout 10])`: cooperative stop; returns #t on completion or #f on timeout, retryable. Call outside admitted handlers. Does not guarantee response transmission or own the WebSocket listener or database resources.
+
+See [runtime guide](production-runtime.md) and [deployment acceptance](deployment-acceptance.md).
+
 ## Models and data
 
 ### `loom/model`
@@ -100,10 +116,11 @@ Handler accepts request and validated input hash. Input/output/query are optiona
 (serve-live-websocket store registry #:origin origin
   #:port [port 8081] #:secure? [secure? #t]
   #:max-connections [maximum 64] #:max-bytes [limit 16384]
-  #:bus [bus #f] #:resolve-topic [resolve-topic #f])
+  #:bus [bus #f] #:resolve-topic [resolve-topic #f]
+  #:drain [drain #f])
 ```
 
-Dedicated loopback listener. Origin must match the allowed origin. Bus and trusted two-argument topic resolver are configured together. Use a TLS reverse proxy for deployment; session state and notifications are process-local.
+Dedicated loopback listener. Origin must match the allowed origin. Bus and trusted two-argument topic resolver are configured together. Use a TLS reverse proxy for deployment; session state and notifications are process-local. Optionally pass a drain from `(make-live-drain)` in `loom/live-drain`. Stop with `live-drain-stop!`, await cleanup with `live-drain-wait` and inspect `live-drain-snapshot`. See [live drain](live-drain.md) for shutdown limits.
 
 ## CLI
 
