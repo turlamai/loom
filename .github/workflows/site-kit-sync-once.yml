@@ -1,0 +1,46 @@
+# Temporary, branch-scoped migration. Remove before merging the PR.
+name: One-time site-kit asset sync
+on:
+  push:
+    branches: [site/outcome-led-home]
+    paths: [.github/workflows/site-kit-sync-once.yml]
+permissions:
+  contents: write
+jobs:
+  sync:
+    if: github.ref == 'refs/heads/site/outcome-led-home'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - name: Sync pinned public distribution
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          kit="$(mktemp -d)"
+          trap 'rm -rf "$kit"' EXIT
+          git -C "$kit" init -q
+          git -C "$kit" remote add origin https://github.com/turlamai/site-kit.git
+          git -C "$kit" fetch --depth=1 origin 8d1cfb71e3593b2850adbfc5bcd30e5a070049c4
+          git -C "$kit" checkout --detach FETCH_HEAD
+          test "$(git -C "$kit" rev-parse HEAD)" = "8d1cfb71e3593b2850adbfc5bcd30e5a070049c4"
+          test "$(cat "$kit/VERSION")" = "1.1.0"
+          target="site"
+          test -f "$target/index.html"
+          mkdir -p "$target/fonts"
+          for asset in family.css family.js; do
+            { printf '%s\n' '/* site-kit v1.1.0 — generated from github.com/turlamai/site-kit; do not edit per-site. */'; cat "$kit/dist/$asset"; } > "$target/$asset"
+          done
+          cp "$kit/dist/fonts/"*.woff2 "$target/fonts/"
+          printf '1.1.0\n' > "$target/site-kit.version"
+          test "$(git hash-object "$target/family.css")" = "2203c1d5da04d815af4a8819764be0e566f705a2"
+          test "$(git hash-object "$target/family.js")" = "6dfbfba7779e63a1c16d49a9de37f72a441b9793"
+          test "$(git hash-object "$target/fonts/inter-latin-var.woff2")" = "91dc3e8529921cabc74fb1dacf5253260b9c8cca"
+          test "$(git hash-object "$target/fonts/newsreader-latin-var.woff2")" = "8cd8effc477a72510cf1e0f8099a425dc87213cd"
+          test "$(git hash-object "$target/fonts/newsreader-latin-var-italic.woff2")" = "5276eb7c153d64f1666b0173762a37c70bdd6351"
+          git add -- "$target/family.css" "$target/family.js" "$target/site-kit.version" "$target/fonts/"*.woff2
+          if git diff --cached --quiet; then echo "Assets already match"; exit 0; fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Sync pinned site-kit 1.1.0 distribution'
+          git push origin HEAD:refs/heads/site/outcome-led-home
